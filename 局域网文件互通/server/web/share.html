@@ -1,0 +1,439 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta name="format-detection" content="telephone=no">
+<title>FShare 分享</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:#0f1318;color:#e9f0f8;
+ font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",Roboto,sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:18px 14px 40px}
+.hd{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.logo{width:42px;height:42px;border-radius:12px;background:linear-gradient(135deg,#3f9cff,#2f6fe0);
+ color:#fff;font-size:22px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.hd h1{font-size:18px;margin:0;word-break:break-all}.hd p{margin:0;color:#8fa3b8;font-size:12.5px}
+.card{background:#161d26;border:1px solid #223040;border-radius:16px;padding:18px;margin-bottom:14px}
+.center{text-align:center;padding:34px 18px}
+.big{display:block;width:100%;border:0;background:#3f9cff;color:#08131f;text-decoration:none;
+ font-weight:700;font-size:16px;padding:13px;border-radius:12px;margin:12px 0 0;cursor:pointer}
+.big:active{background:#2f86e0}
+input{width:100%;padding:12px 13px;border-radius:11px;border:1px solid #2c3c4e;background:#0f1620;
+ color:#e9f0f8;font-size:15px;outline:none}
+input:focus{border-color:#3f9cff}
+.err{color:#ff9b9b;font-size:13.5px;margin:10px 0 0;min-height:18px}
+.crumbs{display:flex;flex-wrap:wrap;gap:4px;align-items:center;color:#9fb4c8;font-size:13px;margin-bottom:10px}
+.crumbs a{color:#6fb7ff;text-decoration:none;cursor:pointer}
+.crumbs .sep{color:#52657a}
+.tools{display:flex;gap:8px;justify-content:flex-end;margin-bottom:8px}
+.btn{border:1px solid #2c3c4e;background:#182230;color:#d7e6f7;border-radius:10px;
+ padding:8px 12px;font-size:13px;cursor:pointer;text-decoration:none;display:inline-block}
+.btn:active{background:#223040}
+.row{display:flex;align-items:center;gap:12px;padding:12px 8px;border-bottom:1px solid #1e2a38;cursor:pointer}
+.row:last-child{border-bottom:0}
+.row:active{background:#131c27}
+.ico{width:36px;height:36px;border-radius:10px;background:#1d2a3a;display:flex;align-items:center;
+ justify-content:center;font-size:18px;flex:0 0 36px}
+.thumb{width:36px;height:36px;border-radius:10px;object-fit:cover;background:#1d2a3a;flex:0 0 36px;
+ display:block;cursor:zoom-in}
+.meta{min-width:0;flex:1}.name{font-size:14.5px;word-break:break-all}.sub{color:#7f93a8;font-size:12px;margin-top:2px}
+.dl{color:#6fb7ff;font-size:13px;text-decoration:none;flex:0 0 auto;padding:7px 10px;border:1px solid #2c3c4e;border-radius:9px}
+.empty{text-align:center;color:#7f93a8;padding:34px 10px}
+.ft{text-align:center;color:#5f7185;font-size:12px;margin-top:18px}
+.badge{display:inline-block;font-size:11px;color:#9fd0ff;border:1px solid #2c5a86;border-radius:6px;padding:1px 6px;margin-left:6px}
+.viewer{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.94);display:none;flex-direction:column}
+.viewer.on{display:flex}
+.vbar{display:flex;align-items:center;gap:10px;padding:10px 12px;color:#e9f0f8;background:rgba(0,0,0,.55)}
+.vtitle{flex:1;min-width:0;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vbtn{border:1px solid #33465c;background:#182230;color:#e9f0f8;border-radius:9px;padding:7px 11px;
+ font-size:13px;text-decoration:none;cursor:pointer;flex:0 0 auto}
+.vbody{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;position:relative;padding:8px}
+.vbody img{max-width:100%;max-height:100%;object-fit:contain;border-radius:6px}
+.nav{position:absolute;top:50%;transform:translateY(-50%);width:42px;height:42px;border-radius:50%;
+ border:1px solid #33465c;background:rgba(20,29,40,.72);color:#fff;font-size:24px;line-height:1;cursor:pointer}
+.nav.prev{left:10px}.nav.next{right:10px}.nav:disabled{opacity:.25}
+.vfoot{text-align:center;color:#9fb4c8;font-size:12px;padding:8px 12px 14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hd">
+    <div class="logo">F</div>
+    <div>
+      <h1 id="title">FShare 分享</h1>
+      <p id="subtitle">文件保存在分享者的电脑上</p>
+    </div>
+  </div>
+
+  <section id="loading" class="card center">正在打开分享…</section>
+
+  <section id="pwdBox" class="card" style="display:none">
+    <h2 style="margin:0 0 12px;font-size:17px">需要提取码</h2>
+    <input id="pwd" type="password" inputmode="numeric" autocomplete="off" placeholder="请输入提取码">
+    <button class="big" id="pwdBtn">查看文件</button>
+    <p class="err" id="pwdErr"></p>
+  </section>
+
+  <section id="browser" style="display:none">
+    <div class="card" style="padding:12px 14px">
+      <div class="crumbs" id="crumbs"></div>
+      <div class="tools">
+        <a class="btn" id="zipBtn" style="display:none">打包下载当前文件夹</a>
+      </div>
+      <div id="list"></div>
+    </div>
+    <div class="ft" id="countText"></div>
+  </section>
+
+  <section id="collectBox" class="card" style="display:none">
+    <div style="font-size:17px;font-weight:700;margin-bottom:6px">上传文件</div>
+    <div id="collectHint" class="sub" style="margin-bottom:14px">文件只会提交给分享者，不能查看其他人的文件。</div>
+    <input id="collectPick" type="file" multiple style="display:none">
+    <button class="big" id="collectChoose" type="button">选择文件并上传</button>
+    <div id="collectProgress" class="sub" style="margin-top:12px;white-space:pre-wrap"></div>
+  </section>
+
+  <section id="dead" class="card center" style="display:none">
+    <div style="font-size:17px;font-weight:700;margin-bottom:8px">分享不可用</div>
+    <div id="deadMsg" style="color:#9fb4c8;font-size:14px"></div>
+  </section>
+</div>
+
+<div class="viewer" id="viewer">
+  <div class="vbar">
+    <button class="vbtn" id="vClose" type="button">关闭</button>
+    <div class="vtitle" id="vTitle"></div>
+    <a class="vbtn" id="vDownload" download>下载</a>
+  </div>
+  <div class="vbody" id="vBody">
+    <button class="nav prev" id="vPrev" type="button">‹</button>
+    <img id="vImg" alt="">
+    <button class="nav next" id="vNext" type="button">›</button>
+  </div>
+  <div class="vfoot" id="vFoot"></div>
+</div>
+
+<script>
+const SHARE_ID = "__SHARE_ID__";
+const $ = id => document.getElementById(id);
+let token = localStorage.getItem("fshare_share_" + SHARE_ID) || "";
+let currentPath = "";
+let canZip = true;
+
+function show(which) {
+  for (const id of ["loading", "pwdBox", "browser", "collectBox", "dead"]) {
+    $(id).style.display = id === which ? "" : "none";
+  }
+}
+function fmtSize(n) {
+  n = Number(n || 0);
+  if (n < 1024) return n + " B";
+  if (n < 1024 * 1024) return (n / 1024).toFixed(1) + " KB";
+  if (n < 1024 * 1024 * 1024) return (n / 1024 / 1024).toFixed(1) + " MB";
+  return (n / 1024 / 1024 / 1024).toFixed(2) + " GB";
+}
+function icon(e) {
+  if (e.dir) return "📁";
+  const k = e.kind;
+  if (k === "image") return "🖼️";
+  if (k === "video") return "🎬";
+  if (k === "audio") return "🎵";
+  if (k === "archive") return "🗜️";
+  if (k === "doc" || k === "text") return "📄";
+  return "📎";
+}
+async function api(url, opts) {
+  opts = opts || {};
+  opts.headers = Object.assign({"Content-Type": "application/json"}, opts.headers || {});
+  if (token) opts.headers["X-Share-Token"] = token;
+  const res = await fetch(url, opts);
+  let data = {};
+  try { data = await res.json(); } catch (e) {}
+  if (!res.ok || data.ok === false) {
+    const err = new Error(data.error || ("请求失败 " + res.status));
+    err.code = res.status;
+    throw err;
+  }
+  return data;
+}
+function fileUrl(path, zip, inline) {
+  let u;
+  if (zip) {
+    u = "/api/share/zip?id=" + encodeURIComponent(SHARE_ID) + "&path=" + encodeURIComponent(path || "");
+  } else {
+    u = "/api/share/file?id=" + encodeURIComponent(SHARE_ID) + "&path=" + encodeURIComponent(path || "");
+    if (inline) u += "&dl=0";
+  }
+  if (token) u += "&st=" + encodeURIComponent(token);
+  return u;
+}
+function thumbUrl(path) {
+  let u = "/api/share/thumb?id=" + encodeURIComponent(SHARE_ID) + "&path=" + encodeURIComponent(path || "");
+  if (token) u += "&st=" + encodeURIComponent(token);
+  return u;
+}
+function renderCrumbs(name, path) {
+  const box = $("crumbs");
+  box.textContent = "";
+  const root = document.createElement("a");
+  root.textContent = name || "分享内容";
+  root.onclick = () => loadPath("");
+  box.appendChild(root);
+  const parts = (path || "").split("/").filter(Boolean);
+  let acc = "";
+  parts.forEach((p, i) => {
+    const sep = document.createElement("span");
+    sep.className = "sep"; sep.textContent = "/";
+    box.appendChild(sep);
+    acc = acc ? acc + "/" + p : p;
+    const a = document.createElement("a");
+    a.textContent = p;
+    const target = acc;
+    a.onclick = () => loadPath(target);
+    box.appendChild(a);
+  });
+}
+function renderList(data) {
+  currentPath = data.path || "";
+  canZip = !!data.can_zip;
+  $("title").textContent = data.name || "FShare 分享";
+  renderCrumbs(data.name, currentPath);
+  $("zipBtn").style.display = (!data.single_file && canZip) ? "" : "none";
+  $("zipBtn").href = fileUrl(currentPath, true);
+  const list = $("list");
+  list.textContent = "";
+  const entries = data.entries || [];
+  if (!entries.length) {
+    const empty = document.createElement("div");
+    empty.className = "empty";
+    empty.textContent = "这个文件夹是空的";
+    list.appendChild(empty);
+  }
+  entries.forEach(e => {
+    const row = document.createElement("div");
+    row.className = "row";
+    let media;
+    if (!e.dir && e.kind === "image") {
+      const img = document.createElement("img");
+      img.className = "thumb";
+      img.loading = "lazy";
+      img.decoding = "async";
+      img.alt = e.name;
+      img.src = thumbUrl(e.rel);
+      img.addEventListener("error", () => {
+        const ico = document.createElement("div");
+        ico.className = "ico";
+        ico.textContent = icon(e);
+        if (img.parentNode) img.parentNode.replaceChild(ico, img);
+      }, {once: true});
+      media = img;
+    } else {
+      media = document.createElement("div");
+      media.className = "ico";
+      media.textContent = icon(e);
+    }
+    const meta = document.createElement("div");
+    meta.className = "meta";
+    const nm = document.createElement("div");
+    nm.className = "name"; nm.textContent = e.name;
+    const sub = document.createElement("div");
+    sub.className = "sub";
+    sub.textContent = e.dir ? "文件夹" : fmtSize(e.size);
+    meta.appendChild(nm); meta.appendChild(sub);
+    row.appendChild(media); row.appendChild(meta);
+    if (!e.dir) {
+      const a = document.createElement("a");
+      a.className = "dl"; a.textContent = "下载";
+      a.href = fileUrl(e.rel, false) + "&dl=1";
+      a.setAttribute("download", e.name || "");
+      a.addEventListener("click", ev => ev.stopPropagation());
+      row.appendChild(a);
+    }
+    row.addEventListener("click", () => {
+      if (e.dir) loadPath(e.rel);
+      else if (e.kind === "image") openViewer(e, entries);
+      else window.location.href = fileUrl(e.rel, false, true);
+    });
+    list.appendChild(row);
+  });
+  if (data.max_downloads > 0) {
+    $("countText").textContent = "已下载 " + data.downloads + " / " + data.max_downloads + " 次";
+  } else {
+    $("countText").textContent = "FShare 私有分享";
+  }
+  show("browser");
+}
+let shareInfo = null;
+function collectHint() {
+  if (!shareInfo) return "文件只会提交给分享者，不能查看其他人的文件。";
+  const parts = ["文件只会提交给分享者，不能查看其他人的文件。"];
+  const max = Number(shareInfo.max_uploads || 0);
+  const used = Number(shareInfo.uploads || 0);
+  if (max > 0) parts.push("剩余名额：" + Math.max(0, max - used) + " / " + max);
+  if (Number(shareInfo.max_file_size || 0) > 0) parts.push("单文件最大 " + shareInfo.max_file_size + " MB");
+  return parts.join("\n");
+}
+function renderCollect(data) {
+  if (data) {
+    shareInfo = Object.assign({}, shareInfo || {}, {
+      uploads: data.uploads, max_uploads: data.max_uploads, max_file_size: data.max_file_size
+    });
+  }
+  $("title").textContent = (shareInfo && shareInfo.name) || "文件收集";
+  $("collectHint").textContent = collectHint();
+  const max = Number(shareInfo && shareInfo.max_uploads || 0);
+  const used = Number(shareInfo && shareInfo.uploads || 0);
+  const full = max > 0 && used >= max;
+  $("collectChoose").disabled = full;
+  $("collectChoose").textContent = full ? "收集数量已达上限" : "选择文件并上传";
+  $("collectProgress").textContent = "";
+  show("collectBox");
+}
+function uploadCollectFiles(files) {
+  const list = Array.from(files || []);
+  if (!list.length) return;
+  let ok = 0;
+  const progress = $("collectProgress");
+  function uploadOne(file) {
+    return new Promise((resolve, reject) => {
+      const q = new URLSearchParams({id: SHARE_ID, name: file.name});
+      if (token) q.set("st", token);
+      const xhr = new XMLHttpRequest();
+      xhr.open("PUT", "/api/share/upload?" + q.toString());
+      xhr.setRequestHeader("Content-Type", "application/octet-stream");
+      if (token) xhr.setRequestHeader("X-Share-Token", token);
+      xhr.upload.onprogress = ev => {
+        if (ev.lengthComputable) {
+          progress.textContent = file.name + "  " + Math.min(99, Math.round(ev.loaded * 100 / ev.total)) + "%";
+        }
+      };
+      xhr.onload = () => {
+        let data = {};
+        try { data = JSON.parse(xhr.responseText || "{}"); } catch (e) {}
+        if (xhr.status >= 200 && xhr.status < 300 && data.ok !== false) {
+          ok++;
+          if (shareInfo) shareInfo.uploads = Number(shareInfo.uploads || 0) + 1;
+          progress.textContent = "已上传：" + (data.name || file.name);
+          resolve();
+        } else {
+          reject(new Error(data.error || ("上传失败 HTTP " + xhr.status)));
+        }
+      };
+      xhr.onerror = () => reject(new Error("网络中断或服务端拒绝接收"));
+      xhr.send(file);
+    });
+  }
+  (async () => {
+    for (const f of list) {
+      try { await uploadOne(f); }
+      catch (e) {
+        progress.textContent = f.name + " 上传失败：" + e.message;
+        if (e.message.includes("提取码") || e.message.includes("401")) {
+          show("pwdBox");
+          $("pwdErr").textContent = "提取码无效，请重新输入";
+        }
+        return;
+      }
+    }
+    renderCollect();
+    progress.textContent = "完成，成功上传 " + ok + " 个文件。";
+    $("collectPick").value = "";
+  })();
+}
+async function loadPath(path) {
+  try {
+    const data = await api("/api/share/list?id=" + encodeURIComponent(SHARE_ID) +
+      "&path=" + encodeURIComponent(path || ""));
+    if (data.upload_only) { renderCollect(data); return; }
+    renderList(data);
+  } catch (e) {
+    if (e.code === 401) { show("pwdBox"); $("pwdErr").textContent = "请输入提取码"; }
+    else { $("deadMsg").textContent = e.message; show("dead"); }
+  }
+}
+async function init() {
+  try {
+    shareInfo = await api("/api/share/info?id=" + encodeURIComponent(SHARE_ID));
+    $("title").textContent = shareInfo.name || "FShare 分享";
+    if (!shareInfo.active) {
+      $("deadMsg").textContent = shareInfo.error || "分享已失效";
+      show("dead");
+      return;
+    }
+    if (shareInfo.need_password && !token) {
+      show("pwdBox");
+      $("pwd").focus();
+      return;
+    }
+    if (shareInfo.mode === "collect") { renderCollect(); return; }
+    await loadPath("");
+  } catch (e) {
+    $("deadMsg").textContent = e.message;
+    show("dead");
+  }
+}
+async function submitPwd() {
+  $("pwdErr").textContent = "";
+  try {
+    const data = await api("/api/share/verify", {
+      method: "POST",
+      body: JSON.stringify({id: SHARE_ID, password: $("pwd").value})
+    });
+    token = data.token;
+    localStorage.setItem("fshare_share_" + SHARE_ID, token);
+    if (shareInfo && shareInfo.mode === "collect") { renderCollect(); return; }
+    await loadPath("");
+  } catch (e) {
+    $("pwdErr").textContent = e.message;
+  }
+}
+const viewer = {list: [], idx: 0};
+function renderViewer() {
+  const e = viewer.list[viewer.idx];
+  if (!e) return closeViewer();
+  $("vImg").src = fileUrl(e.rel, false, true);
+  $("vTitle").textContent = e.name;
+  $("vDownload").href = fileUrl(e.rel, false);
+  $("vDownload").setAttribute("download", e.name || "");
+  $("vPrev").disabled = viewer.idx <= 0;
+  $("vNext").disabled = viewer.idx >= viewer.list.length - 1;
+  $("vFoot").textContent = viewer.list.length > 1
+    ? (viewer.idx + 1) + " / " + viewer.list.length + "　左右切换，长按图片可保存"
+    : "长按图片可保存到手机";
+}
+function openViewer(entry, entries) {
+  viewer.list = (entries || []).filter(x => !x.dir && x.kind === "image");
+  viewer.idx = Math.max(0, viewer.list.findIndex(x => x.rel === entry.rel));
+  renderViewer();
+  $("viewer").classList.add("on");
+}
+function closeViewer() {
+  $("viewer").classList.remove("on");
+  $("vImg").removeAttribute("src");
+}
+function moveViewer(step) {
+  const next = viewer.idx + step;
+  if (next < 0 || next >= viewer.list.length) return;
+  viewer.idx = next;
+  renderViewer();
+}
+$("vClose").addEventListener("click", closeViewer);
+$("vPrev").addEventListener("click", e => { e.stopPropagation(); moveViewer(-1); });
+$("vNext").addEventListener("click", e => { e.stopPropagation(); moveViewer(1); });
+$("vBody").addEventListener("click", e => { if (e.target === $("vBody")) closeViewer(); });
+document.addEventListener("keydown", e => {
+  if (!$("viewer").classList.contains("on")) return;
+  if (e.key === "Escape") closeViewer();
+  if (e.key === "ArrowLeft") moveViewer(-1);
+  if (e.key === "ArrowRight") moveViewer(1);
+});
+
+$("pwdBtn").addEventListener("click", submitPwd);
+$("pwd").addEventListener("keydown", e => { if (e.key === "Enter") submitPwd(); });
+$("collectChoose").addEventListener("click", () => $("collectPick").click());
+$("collectPick").addEventListener("change", e => uploadCollectFiles(e.target.files));
+init();
+</script>
+</body>
+</html>

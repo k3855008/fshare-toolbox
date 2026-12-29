@@ -1,0 +1,583 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f1318">
+<title>FShare 设置</title>
+<style>
+  :root{
+    --bg:#0f1318; --card:#161d26; --card2:#1b242e; --line:#223040;
+    --txt:#e9f0f8; --dim:#8fa3b8; --blue:#3f9cff; --green:#39d98a; --red:#ff6b6b;
+  }
+  *{box-sizing:border-box}
+  html,body{max-width:100%}
+  body{
+    margin:0;background:var(--bg);color:var(--txt);
+    font:14px/1.5 -apple-system,"Segoe UI",Roboto,"Microsoft YaHei",sans-serif;
+    padding:14px 14px 96px;overflow-x:hidden;
+  }
+  input,select,button{max-width:100%;min-width:0}
+  .row,.sw,.share,.kv,.bar{min-width:0}
+  .row > *{min-width:0}
+  a{color:var(--blue);text-decoration:none}
+  header{display:flex;align-items:center;gap:10px;margin:2px 0 14px}
+  header h1{font-size:19px;margin:0;font-weight:650;letter-spacing:.5px}
+  header .addr{color:var(--dim);font-size:12px;margin-left:auto;text-align:right;line-height:1.35}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+  .card h2{font-size:14px;margin:0 0 10px;display:flex;align-items:center;gap:8px;font-weight:600}
+  .card h2 .tag{font-size:11px;color:var(--dim);font-weight:400;border:1px solid var(--line);border-radius:999px;padding:1px 8px}
+  .hint{color:var(--dim);font-size:12px;margin-top:8px;line-height:1.55}
+  label{display:block;color:var(--dim);font-size:12px;margin:0 0 4px}
+  input[type=text],input[type=password],input[type=number],select{
+    width:100%;background:var(--card2);border:1px solid var(--line);border-radius:10px;
+    color:var(--txt);padding:9px 10px;font-size:13.5px;outline:none;
+  }
+  select option{background:var(--card2)}
+  input:focus{border-color:#2f6fa8}
+  input::placeholder{color:#5f7086}
+  .row{display:flex;gap:10px;flex-wrap:nowrap}
+  .row.two > *{flex:1 1 0}
+  .row.three > *{flex:1 1 0}
+  .share{
+    background:var(--card2);border:1px solid var(--line);border-radius:12px;
+    padding:10px;margin-bottom:9px;
+  }
+  .share .l1{display:flex;gap:8px;align-items:center}
+  .share .l1 input.nm{flex:0 0 96px}
+  .share .l1 input.pth{flex:1;min-width:0;font-size:12.5px}
+  .share .l2{display:flex;gap:6px;margin-top:8px}
+  button{
+    background:var(--card2);color:var(--txt);border:1px solid var(--line);border-radius:10px;
+    padding:8px 12px;font-size:13px;cursor:pointer;font-family:inherit;
+  }
+  button:hover{border-color:#31506b}
+  button.primary{background:var(--blue);border-color:var(--blue);color:#06121f;font-weight:600}
+  button.ghost{background:transparent}
+  button.mini{padding:5px 9px;font-size:12px;border-radius:8px}
+  button.danger{color:#ffb4b4;border-color:#4a2a2a;background:#231617}
+  button:disabled{opacity:.5;cursor:not-allowed}
+  .sw{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px dashed #1e2a36}
+  .sw:last-of-type{border-bottom:0}
+  .sw .t{flex:1}
+  .sw .t b{display:block;font-weight:500;font-size:13.5px}
+  .sw .t span{color:var(--dim);font-size:12px}
+  .toggle{position:relative;width:44px;height:26px;flex:0 0 44px}
+  .toggle input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+  .toggle i{
+    position:absolute;inset:0;background:#2a3542;border-radius:999px;transition:.18s;
+  }
+  .toggle i:after{
+    content:"";position:absolute;width:20px;height:20px;border-radius:50%;background:#7d8ea3;
+    top:3px;left:3px;transition:.18s;
+  }
+  .toggle input:checked + i{background:#1f4d36}
+  .toggle input:checked + i:after{left:21px;background:var(--green)}
+  .bar{
+    position:fixed;left:0;right:0;bottom:0;background:rgba(15,19,24,.94);
+    border-top:1px solid var(--line);padding:10px 14px calc(10px + env(safe-area-inset-bottom));
+    display:flex;gap:8px;backdrop-filter:blur(8px);
+  }
+  .bar button{flex:1;padding:11px 8px}
+  .kv{display:flex;gap:8px;font-size:12.5px;padding:5px 0;border-bottom:1px dashed #1b2531}
+  .kv:last-child{border-bottom:0}
+  .kv b{color:var(--dim);font-weight:400;flex:0 0 84px}
+  .kv span{word-break:break-all;font-family:ui-monospace,Consolas,monospace;font-size:12px}
+  .toast{
+    position:fixed;left:50%;bottom:88px;transform:translate(-50%,14px);
+    background:#20303f;color:#dff;padding:9px 14px;border-radius:10px;font-size:13px;
+    opacity:0;pointer-events:none;transition:.2s;max-width:86vw;text-align:center;z-index:60;
+  }
+  .toast.on{opacity:1;transform:translate(-50%,0)}
+  .toast.bad{background:#3a1f22;color:#ffd6d6}
+  .mask{
+    position:fixed;inset:0;background:rgba(6,9,12,.72);display:none;z-index:50;
+    align-items:flex-end;justify-content:center;padding:0;
+  }
+  .mask.on{display:flex}
+  .sheet{
+    background:var(--card);border:1px solid var(--line);border-radius:16px 16px 0 0;
+    width:100%;max-width:640px;max-height:84vh;display:flex;flex-direction:column;
+  }
+  .sheet .hd{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line)}
+  .sheet .hd b{font-size:14px}
+  .sheet .bd{padding:12px 14px;overflow:auto}
+  .sheet .ft{padding:10px 14px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line);display:flex;gap:8px}
+  .sheet .ft button{flex:1;padding:10px}
+  .dir{display:flex;align-items:center;gap:8px;padding:10px 8px;border-radius:9px;cursor:pointer}
+  .dir:hover{background:#1d2731}
+  .dir .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .dir .g{color:var(--dim);font-size:12px}
+  .crumb{color:var(--dim);font-size:12px;word-break:break-all;margin-bottom:8px;font-family:ui-monospace,Consolas,monospace}
+  .login{
+    position:fixed;inset:0;background:rgba(10,14,18,.96);z-index:70;display:none;
+    align-items:center;justify-content:center;padding:20px;
+  }
+  .login.on{display:flex}
+  .login .box{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;width:100%;max-width:340px}
+  .login h3{margin:0 0 6px;font-size:16px}
+  .login p{color:var(--dim);font-size:12.5px;margin:0 0 14px}
+  .login button{width:100%;margin-top:12px;padding:11px}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>FShare 设置</h1>
+  <div class="addr" id="hdrAddr">读取中…</div>
+</header>
+
+<div class="card" id="cardShares">
+  <h2>共享目录 <span class="tag">手机里显示的名字 → 电脑上的真实目录</span></h2>
+  <div id="shareList"></div>
+  <div class="row" style="margin-top:4px">
+    <button id="btnAdd">＋ 添加共享目录</button>
+  </div>
+  <div class="hint">顺序就是手机端顶部标签的顺序；「浏览」可以直接在电脑磁盘里挑，不用手打路径。</div>
+</div>
+
+<div class="card">
+  <h2>访问与权限</h2>
+  <div class="row two">
+    <div>
+      <label>新密码（留空 = 不改）</label>
+      <input type="password" id="pwd1" placeholder="不设就是局域网内谁都能看" autocomplete="new-password">
+    </div>
+    <div>
+      <label>再输一次</label>
+      <input type="password" id="pwd2" placeholder="确认密码" autocomplete="new-password">
+    </div>
+  </div>
+  <div class="sw" style="margin-top:10px">
+    <div class="t"><b>清除密码</b><span>勾上并保存后，任何人打开地址都能直接进</span></div>
+    <label class="toggle"><input type="checkbox" id="pwdClear"><i></i></label>
+  </div>
+  <div class="sw">
+    <div class="t"><b>允许上传 / 新建文件夹</b><span>手机能不能往电脑里放文件</span></div>
+    <label class="toggle"><input type="checkbox" id="up"><i></i></label>
+  </div>
+  <div class="sw">
+    <div class="t"><b>允许删除 / 重命名</b><span>关掉之后手机只能看和下载</span></div>
+    <label class="toggle"><input type="checkbox" id="del"><i></i></label>
+  </div>
+  <div class="sw">
+    <div class="t"><b>允许打包下载</b><span>网页版多选后打 zip 一次拿走</span></div>
+    <label class="toggle"><input type="checkbox" id="dl"><i></i></label>
+  </div>
+  <div class="hint" id="pwdHint"></div>
+</div>
+
+<div class="card">
+  <h2>网络与性能</h2>
+  <div class="row three">
+    <div><label>服务端口</label><input type="number" id="port" min="1" max="65535"></div>
+    <div><label>自动发现端口</label><input type="number" id="disc" min="0" max="65535"></div>
+    <div><label>缩略图边长（px）</label><input type="number" id="thumb" min="80" max="2000"></div>
+  </div>
+  <div class="row two" style="margin-top:12px">
+    <div>
+      <label>监听地址</label>
+      <select id="host">
+        <option value="0.0.0.0">所有网卡（局域网 / 外网可连）</option>
+        <option value="127.0.0.1">仅本机（只有这台电脑能访问）</option>
+      </select>
+    </div>
+    <div></div>
+  </div>
+  <div class="sw" style="margin-top:10px">
+    <div class="t"><b>端口被占时自动结束占用进程</b><span>关掉后只清理 FShare 自己的残留实例，不碰别的程序</span></div>
+    <label class="toggle"><input type="checkbox" id="killOcc"><i></i></label>
+  </div>
+  <div class="hint">改端口、发现端口或监听地址要重启服务才生效（自动发现填 0 = 关闭，手机就不能一键扫描电脑）。缩略图保存后立即生效。</div>
+</div>
+
+<div class="card">
+  <h2>启动方式 <span class="tag">只对这台 Windows 有效</span></h2>
+  <div class="sw">
+    <div class="t"><b>开机自动启动</b><span>登录 Windows 后自动在后台跑（不弹黑窗口），关了浏览器也一直在</span></div>
+    <label class="toggle"><input type="checkbox" id="auto"><i></i></label>
+  </div>
+  <div class="hint" id="autoHint">勾上会写入当前用户的开机启动项（HKCU\…\Run，名为 FShare，不需要管理员权限）；取消勾选就删掉它。</div>
+</div>
+
+<div class="card">
+  <h2>本机信息</h2>
+  <div class="kv"><b>机器名</b><span id="kName">—</span></div>
+  <div class="kv"><b>版本</b><span id="kVer">—</span></div>
+  <div class="kv"><b>局域网 IP</b><span id="kLan">—</span></div>
+  <div class="kv"><b>公网 IPv6</b><span id="k6">—</span></div>
+  <div class="kv"><b>配置文件</b><span id="kCfg">—</span></div>
+  <div class="kv"><b>缩略图</b><span id="kPil">—</span><button id="btnInstallPil" style="display:none;margin-left:auto">安装 Pillow</button></div>
+</div>
+
+<div class="bar">
+  <button class="primary" id="btnSave">保存</button>
+  <button id="btnSaveRestart">保存并重启</button>
+  <button class="ghost" id="btnReload" style="flex:0 0 76px">重读</button>
+</div>
+
+<div class="mask" id="pickMask">
+  <div class="sheet">
+    <div class="hd">
+      <b>选择目录</b>
+      <button class="mini ghost" id="pickUp" style="margin-left:auto">上一级</button>
+      <button class="mini ghost" id="pickClose">关闭</button>
+    </div>
+    <div class="bd">
+      <div class="crumb" id="pickPath">我的电脑</div>
+      <div id="pickList"></div>
+    </div>
+    <div class="ft">
+      <button class="ghost" id="pickHome">用户主目录</button>
+      <button class="primary" id="pickSure">用这个目录</button>
+    </div>
+  </div>
+</div>
+
+<div class="login" id="loginMask">
+  <div class="box">
+    <h3>需要密码</h3>
+    <p>这台电脑开了访问密码，输入后进入设置。</p>
+    <input type="password" id="loginPwd" placeholder="访问密码" autocomplete="current-password">
+    <button class="primary" id="loginBtn">进入设置</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  var $ = function(id){ return document.getElementById(id); };
+  var QK = new URLSearchParams(location.search).get('k') || '';
+  var CUR = null;      // 服务端当前配置
+  var PICK_ROW = -1;   // 正在挑目录的那一行
+
+  function tokenQS(){
+    if (QK) return 'k=' + encodeURIComponent(QK);
+    var m = document.cookie.match(/(?:^|;\s*)fshare_token=([^;]+)/);
+    return m ? 'k=' + encodeURIComponent(m[1]) : '';
+  }
+  function api(path, opt){
+    opt = opt || {};
+    var url = path;
+    if (url.indexOf('?') < 0) url += '?';
+    url += (url.slice(-1) === '?' ? '' : '&') + tokenQS();
+    return fetch(url, opt).then(function(r){
+      return r.json().catch(function(){ return {}; }).then(function(j){
+        if (r.status === 401) { showLogin(); throw new Error('需要密码'); }
+        if (!r.ok || j.ok === false) throw new Error(j.error || ('HTTP ' + r.status));
+        return j;
+      });
+    });
+  }
+  function toast(msg, bad){
+    var t = $('toast');
+    t.textContent = msg;
+    t.className = 'toast on' + (bad ? ' bad' : '');
+    clearTimeout(t._t);
+    t._t = setTimeout(function(){ t.className = 'toast'; }, 2600);
+  }
+  function showLogin(){ $('loginMask').classList.add('on'); }
+
+  // ---------------------------------------------------------------- 密码登录
+  $('loginBtn').onclick = function(){
+    var pwd = $('loginPwd').value;
+    fetch('/api/login', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({password: pwd})
+    }).then(function(r){ return r.json().then(function(j){ return {s: r.status, j: j}; }); })
+      .then(function(res){
+        if (res.s === 200 && res.j.ok) {
+          $('loginMask').classList.remove('on');
+          $('loginPwd').value = '';
+          load();
+        } else {
+          toast(res.j.error || '密码不对', true);
+        }
+      }).catch(function(e){ toast('登录失败：' + e.message, true); });
+  };
+  $('loginPwd').addEventListener('keydown', function(e){ if (e.key === 'Enter') $('loginBtn').click(); });
+
+  // ---------------------------------------------------------------- 渲染共享目录
+  function rowHtml(s, i, n){
+    return '' +
+      '<div class="share" data-i="' + i + '">' +
+        '<div class="l1">' +
+          '<input class="nm" type="text" value="' + esc(s.name) + '" placeholder="显示名" data-f="name">' +
+          '<input class="pth" type="text" value="' + esc(s.path) + '" placeholder="C:\\Users\\..." data-f="path">' +
+        '</div>' +
+        '<div class="l2">' +
+          '<button class="mini" data-act="pick">浏览…</button>' +
+          '<button class="mini" data-act="up" ' + (i === 0 ? 'disabled' : '') + '>↑</button>' +
+          '<button class="mini" data-act="down" ' + (i === n - 1 ? 'disabled' : '') + '>↓</button>' +
+          '<button class="mini danger" data-act="del" style="margin-left:auto">删除</button>' +
+        '</div>' +
+      '</div>';
+  }
+  function esc(s){
+    return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;')
+      .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+  function renderShares(){
+    var list = $('shareList');
+    var arr = (CUR && CUR.shares) || [];
+    list.innerHTML = arr.map(function(s, i){ return rowHtml(s, i, arr.length); }).join('');
+    Array.prototype.forEach.call(list.querySelectorAll('.share'), function(box){
+      var i = +box.getAttribute('data-i');
+      Array.prototype.forEach.call(box.querySelectorAll('input'), function(inp){
+        inp.oninput = function(){
+          CUR.shares[i][inp.getAttribute('data-f')] = inp.value;
+        };
+      });
+      Array.prototype.forEach.call(box.querySelectorAll('button'), function(btn){
+        btn.onclick = function(){
+          var act = btn.getAttribute('data-act');
+          if (act === 'del') {
+            if (CUR.shares.length <= 1) { toast('至少要留一个共享目录', true); return; }
+            CUR.shares.splice(i, 1); renderShares(); return;
+          }
+          if (act === 'up' && i > 0) {
+            var t = CUR.shares[i - 1]; CUR.shares[i - 1] = CUR.shares[i]; CUR.shares[i] = t;
+            renderShares(); return;
+          }
+          if (act === 'down' && i < CUR.shares.length - 1) {
+            var t2 = CUR.shares[i + 1]; CUR.shares[i + 1] = CUR.shares[i]; CUR.shares[i] = t2;
+            renderShares(); return;
+          }
+          if (act === 'pick') {
+            PICK_ROW = i;
+            openPicker(CUR.shares[i].path || '');
+          }
+        };
+      });
+    });
+  }
+
+  // ---------------------------------------------------------------- 目录选择器
+  var PICK_CUR = '';
+  function openPicker(start){
+    $('pickMask').classList.add('on');
+    if (start) loadPick(start); else loadPick('');
+  }
+  function closePick(){ $('pickMask').classList.remove('on'); }
+  $('pickClose').onclick = closePick;
+  $('pickMask').onclick = function(e){ if (e.target === $('pickMask')) closePick(); };
+  $('pickUp').onclick = function(){
+    if (PICK_CUR) loadPick(PICK_CUR);
+    else closePick();
+  };
+
+  function loadPick(path){
+    api('/api/browse' + (path ? '?path=' + encodeURIComponent(path) : ''))
+      .then(function(j){
+        PICK_CUR = j.path || '';
+        $('pickPath').textContent = PICK_CUR || '我的电脑（选一个磁盘）';
+        var items = [];
+        if (j.roots && j.roots.length) {
+          j.roots.forEach(function(r){
+            items.push('<div class="dir" data-p="' + esc(r.path) + '"><span>💽</span><span class="n">' + esc(r.name) + '</span><span class="g">›</span></div>');
+          });
+        } else {
+          if (j.parent) items.push('<div class="dir" data-p="' + esc(j.parent) + '"><span>↑</span><span class="n">上一级</span></div>');
+          var dirs = j.dirs || [];
+          if (!dirs.length && !j.parent) items.push('<div class="dir"><span class="g">这个目录下没有子文件夹</span></div>');
+          dirs.forEach(function(d){
+            items.push('<div class="dir" data-p="' + esc(d.path) + '"><span>📁</span><span class="n">' + esc(d.name) + '</span><span class="g">›</span></div>');
+          });
+        }
+        $('pickHome').setAttribute('data-home', j.home || '');
+        $('pickList').innerHTML = items.join('');
+        Array.prototype.forEach.call($('pickList').querySelectorAll('.dir[data-p]'), function(el){
+          el.onclick = function(){
+            var p = el.getAttribute('data-p');
+            if (p === PICK_CUR) return;
+            loadPick(p);
+          };
+        });
+        // 上一级按钮：有 path 就回到父目录
+        $('pickUp').onclick = function(){
+          if (!PICK_CUR) return closePick();
+          loadPick(j.parent || '');
+        };
+      })
+      .catch(function(e){ toast('列目录失败：' + e.message, true); });
+  }
+  $('pickHome').onclick = function(){
+    var h = $('pickHome').getAttribute('data-home');
+    if (h) loadPick(h);
+  };
+  $('pickSure').onclick = function(){
+    if (!PICK_CUR) { toast('先选一个磁盘或目录', true); return; }
+    if (PICK_ROW >= 0 && CUR.shares[PICK_ROW]) {
+      CUR.shares[PICK_ROW].path = PICK_CUR;
+      if (!CUR.shares[PICK_ROW].name) CUR.shares[PICK_ROW].name = PICK_CUR.split(/[\\/]/).filter(Boolean).pop() || PICK_CUR;
+      renderShares();
+      toast('已填入：' + PICK_CUR);
+    }
+    closePick();
+  };
+
+  // ---------------------------------------------------------------- 读取 / 保存
+  function load(){
+    api('/api/config').then(function(j){
+      CUR = j;
+      $('hdrAddr').innerHTML = esc(location.host) + '<br>' + (j.lan_ips || []).map(function(ip){ return esc(ip); }).join(' · ');
+      $('kName').textContent = j.name || '—';
+      $('kVer').textContent = j.app + ' ' + j.version;
+      $('kLan').textContent = (j.lan_ips || []).join('  ') || '未检测到';
+      $('k6').textContent = (j.ipv6 || [])[0] || '无（可能没开 IPv6）';
+      $('kCfg').textContent = j.config_file || '';
+      $('kPil').textContent = j.pil ? '开（Pillow 已安装）' : '关（没装 Pillow，图片按原图发）';
+      $('btnInstallPil').style.display = j.pil ? 'none' : 'inline-flex';
+      $('port').value = j.port;
+      $('disc').value = j.discovery_port;
+      $('thumb').value = j.thumb_size;
+      $('host').value = j.host || '0.0.0.0';
+      $('killOcc').checked = j.auto_kill_occupier !== false;
+      $('up').checked = !!j.allow_upload;
+      $('del').checked = !!j.allow_delete;
+      $('dl').checked = !!j.allow_download;
+      $('pwdClear').checked = false;
+      $('pwdHint').textContent = j.password_set ? ('当前密码：' + (j.password_masked || '已设置')) : '当前没有密码，同一局域网内谁打开地址都能看。';
+      renderShares();
+      loadAuto();
+    }).catch(function(e){
+      if (String(e.message).indexOf('需要密码') < 0) toast('读取失败：' + e.message, true);
+    });
+  }
+
+  function collect(){
+    var shares = (CUR.shares || []).map(function(s){
+      return {name: (s.name || '').trim(), path: (s.path || '').trim()};
+    }).filter(function(s){ return s.path; });
+    if (!shares.length) throw new Error('至少要有一个填了路径的共享目录');
+    var body = {
+      shares: shares,
+      port: +$('port').value,
+      discovery_port: +$('disc').value,
+      thumb_size: +$('thumb').value,
+      allow_upload: $('up').checked,
+      allow_delete: $('del').checked,
+      allow_download: $('dl').checked,
+      host: $('host').value,
+      auto_kill_occupier: $('killOcc').checked
+    };
+    var p1 = $('pwd1').value, p2 = $('pwd2').value;
+    if ($('pwdClear').checked) {
+      body.password = '';
+    } else if (p1 || p2) {
+      if (p1 !== p2) throw new Error('两次输入的密码不一样');
+      if (p1.length < 4) throw new Error('密码至少 4 位');
+      body.password = p1;
+    }
+    return body;
+  }
+
+  // ---------------------------------------------------------------- 开机自启
+  function loadAuto(){
+    api('/api/autostart').then(function(j){
+      $('auto').checked = !!j.enabled;
+      if (!j.supported) {
+        $('auto').disabled = true;
+        $('autoHint').textContent = '只有 Windows 支持一键开机自启。';
+      }
+    }).catch(function(){});
+  }
+  $('auto').onchange = function(){
+    var on = $('auto').checked;
+    $('auto').disabled = true;
+    api('/api/autostart', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({enable: on})
+    }).then(function(j){
+      $('auto').checked = !!j.enabled;
+      toast(j.enabled ? '已设为开机自动启动' : '已取消开机自启');
+    }).catch(function(e){
+      $('auto').checked = !on;
+      toast('设置失败：' + e.message, true);
+    }).then(function(){ $('auto').disabled = false; });
+  };
+
+  function save(andRestart){
+    var body;
+    try { body = collect(); } catch (e) { toast(e.message, true); return; }
+    $('btnSave').disabled = $('btnSaveRestart').disabled = true;
+    api('/api/config', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(body)
+    }).then(function(j){
+      if (j.token) {
+        document.cookie = 'fshare_token=' + j.token + '; Path=/; Max-Age=2592000';
+        QK = '';
+      }
+      $('pwd1').value = $('pwd2').value = '';
+      toast(j.restart_needed ? '已保存，端口改动需要重启' : '已保存');
+      if (andRestart || j.restart_needed) {
+        if (!doRestart()) load();
+      } else {
+        load();
+      }
+    }).catch(function(e){
+      toast('保存失败：' + e.message, true);
+    }).then(function(){
+      $('btnSave').disabled = $('btnSaveRestart').disabled = false;
+    });
+  }
+
+  function doRestart(){
+    if (!confirm('现在重启服务？正在传的文件会中断，约 3 秒后可继续用。')) return false;
+    api('/api/restart', {method: 'POST', body: '{}'})
+      .catch(function(){ /* 进程直接退出，请求可能断，正常 */ })
+      .then(function(){ waitBack(0); });
+    return true;
+  }
+
+  function waitBack(n){
+    if (n > 30) { toast('重启后没连上，去看一眼那个黑窗口有没有报错', true); return; }
+    fetch('/api/ping', {cache: 'no-store'})
+      .then(function(r){ return r.json(); })
+      .then(function(j){
+        if (j && j.ok) {
+          var port = location.port;
+          if (String(j.port) !== String(port || 80)) {
+            location.href = location.protocol + '//' + location.hostname + ':' + j.port + '/settings';
+          } else {
+            toast('服务已重启');
+            setTimeout(load, 300);
+          }
+          return;
+        }
+        setTimeout(function(){ waitBack(n + 1); }, 800);
+      })
+      .catch(function(){ setTimeout(function(){ waitBack(n + 1); }, 800); });
+  }
+
+  $('btnAdd').onclick = function(){
+    CUR.shares.push({name: '新目录', path: ''});
+    renderShares();
+    var boxes = $('shareList').querySelectorAll('.share');
+    var last = boxes[boxes.length - 1];
+    if (last) {
+      var inp = last.querySelector('input.pth');
+      if (inp) { inp.focus(); }
+    }
+  };
+  $('btnSave').onclick = function(){ save(false); };
+  $('btnSaveRestart').onclick = function(){ save(true); };
+  $('btnReload').onclick = function(){ load(); toast('已重新读取配置'); };
+  $('btnInstallPil').onclick = function(){
+    var b = $('btnInstallPil'); b.disabled = true; b.textContent = '安装中…';
+    api('/api/install-pil', {method:'POST', headers:{'Content-Type':'application/json'}, body:'{}'})
+      .then(function(){ toast('Pillow 安装完成'); load(); })
+      .catch(function(e){ toast('安装失败：' + e.message, true); })
+      .finally(function(){ b.disabled = false; b.textContent = '安装 Pillow'; });
+  };
+
+  load();
+})();
+</script>
+</body>
+</html>

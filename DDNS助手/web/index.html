@@ -1,0 +1,846 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<title>DDNS 助手</title>
+<style>
+:root{
+  --bg:#0f1319; --panel:#171d26; --panel2:#1e2530; --line:#2a3340;
+  --txt:#e8eef7; --dim:#8b98a9; --green:#39d98a; --green2:#1f7a55;
+  --red:#ff6b6b; --amber:#ffc46b; --blue:#5aa9ff;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:radial-gradient(1200px 600px at 20% -10%,#172233 0%,var(--bg) 60%);
+  color:var(--txt);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  padding:0 0 48px}
+a{color:var(--blue);text-decoration:none}
+.wrap{max-width:880px;margin:0 auto;padding:0 14px}
+header{position:sticky;top:0;z-index:20;background:rgba(15,19,25,.86);backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--line)}
+.hd{display:flex;align-items:center;gap:10px;padding:12px 0}
+.logo{width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,#2fd489,#1a7a55);
+  display:grid;place-items:center;font-weight:700;color:#06281c;font-size:16px}
+h1{font-size:17px;margin:0}
+.sub{font-size:12px;color:var(--dim)}
+.pill{margin-left:auto;font-size:12px;padding:5px 10px;border-radius:20px;border:1px solid var(--line);
+  display:flex;align-items:center;gap:6px;background:var(--panel)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--dim)}
+.dot.on{background:var(--green);box-shadow:0 0 8px var(--green)}
+.dot.err{background:var(--red);box-shadow:0 0 8px var(--red)}
+section{margin-top:16px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+h2{font-size:13px;color:var(--dim);margin:0 0 10px;font-weight:600;letter-spacing:.4px;display:flex;align-items:center;gap:8px}
+h2 .tag{margin-left:auto;font-size:11px;color:var(--dim);font-weight:400}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+@media(min-width:640px){.stats{grid-template-columns:repeat(4,1fr)}}
+.stat{background:var(--panel2);border-radius:12px;padding:10px 12px;min-width:0}
+.stat .k{font-size:11px;color:var(--dim);margin-bottom:4px}
+.stat .v{font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stat .v.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+button{font:inherit;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--txt);
+  padding:9px 14px;cursor:pointer;transition:.15s;display:inline-flex;align-items:center;gap:6px}
+button:hover{border-color:#3c4a5c;background:#232c39}
+button:active{transform:scale(.98)}
+button.primary{background:linear-gradient(135deg,#2fd489,#1f9066);border-color:transparent;color:#06281c;font-weight:700}
+button.ghost{background:transparent}
+button.mini{padding:5px 9px;font-size:12px;border-radius:8px}
+button.danger{color:var(--red);border-color:#4a2a2e}
+button:disabled{opacity:.5;cursor:default}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th{text-align:left;color:var(--dim);font-weight:500;font-size:11.5px;padding:6px 4px;border-bottom:1px solid var(--line);white-space:nowrap}
+#domBody td:first-child{min-width:118px}
+#domBody td:nth-child(2){min-width:92px}
+#domBody select{padding:3px 2px !important;font-size:11px !important}
+#domBody select,#domBody input[type=number]{background:#131a24;color:var(--fg);border:1px solid var(--line);outline:none}
+td{padding:9px 4px;border-bottom:1px solid #202835;vertical-align:middle}
+tr:last-child td{border-bottom:none}
+.mono{font-family:ui-monospace,Menlo,Consolas,monospace}
+.badge{font-size:11px;padding:2px 7px;border-radius:6px;background:#233042;color:#9ec4ee;white-space:nowrap}
+.badge.ok{background:#153a2c;color:var(--green)}
+.badge.bad{background:#3a1f22;color:var(--red)}
+.badge.warn{background:#3a3320;color:var(--amber)}
+label{display:block;font-size:12px;color:var(--dim);margin:12px 0 5px}
+input,select{width:100%;font:inherit;background:#121821;border:1px solid var(--line);color:var(--txt);
+  border-radius:9px;padding:9px 11px;outline:none}
+input:focus,select:focus{border-color:#357a5f;box-shadow:0 0 0 3px rgba(47,212,137,.12)}
+input::placeholder{color:#4c5766}
+.field{max-width:560px;margin-bottom:16px}
+.field .hint{margin-top:5px;line-height:1.7;color:#7d8998}
+.field input,.field select{max-width:200px}
+.row{display:grid;gap:10px;grid-template-columns:1fr}
+@media(min-width:560px){.row.two{grid-template-columns:1fr 1fr}.row.three{grid-template-columns:2fr 1fr 1fr}}
+.hint{font-size:12px;color:var(--dim);margin-top:8px;line-height:1.6}
+.prov{border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px;background:var(--panel2)}
+.prov .top{display:flex;align-items:center;gap:8px;margin-bottom:2px}
+.prov .top b{font-size:13.5px}
+.prov .top .badge{margin-left:auto}
+.cand{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--line);border-radius:9px;
+  margin-bottom:7px;font-size:13px;background:#141a23;flex-wrap:wrap}
+.cand .addr{font-family:ui-monospace,Menlo,Consolas,monospace;word-break:break-all}
+.cand .tagline{color:var(--dim);font-size:11.5px}
+.cand .use{margin-left:auto}
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,80px);background:#0b2b21;color:var(--green);
+  border:1px solid #1f6b4f;padding:11px 18px;border-radius:12px;font-size:13.5px;opacity:0;transition:.25s;z-index:60;max-width:90vw}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.toast.bad{background:#2b1214;color:var(--red);border-color:#6b1f24}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;z-index:50;padding:16px}
+.modal.show{display:flex;align-items:center;justify-content:center}
+.sheet{background:var(--panel);border:1px solid var(--line);border-radius:16px;width:100%;max-width:720px;
+  max-height:82vh;display:flex;flex-direction:column;overflow:hidden}
+.sheet .hd2{display:flex;align-items:center;padding:13px 15px;border-bottom:1px solid var(--line)}
+.sheet .hd2 b{font-size:14.5px}
+.sheet .bd{overflow:auto;padding:12px 15px;font-size:12.5px}
+pre{margin:0;white-space:pre-wrap;word-break:break-all;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;color:#cfe0f2}
+.diag{display:flex;gap:9px;padding:9px 0;border-bottom:1px solid #202835;align-items:flex-start}
+.diag .ic{width:18px;height:18px;border-radius:50%;flex:none;display:grid;place-items:center;font-size:11px;font-weight:700;margin-top:1px}
+.diag .ic.ok{background:#153a2c;color:var(--green)}
+.diag .ic.no{background:#3a1f22;color:var(--red)}
+.diag .t{font-size:13.5px}
+.diag .d{font-size:12px;color:var(--dim);word-break:break-all}
+.empty{color:var(--dim);font-size:13px;padding:14px 0;text-align:center}
+.switch{display:flex;align-items:center;gap:10px;margin-top:12px}
+.switch input{width:18px;height:18px;accent-color:#2fd489}
+.switch span{font-size:13.5px;color:var(--txt)}
+footer{text-align:center;color:#4c5766;font-size:11.5px;margin-top:22px}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap hd">
+    <div class="logo">6</div>
+    <div>
+      <h1>DDNS 助手</h1>
+      <div class="sub">IPv6 自动跟随 · 自家网盘不断线</div>
+    </div>
+    <div class="pill"><span class="dot" id="dot"></span><span id="statusTxt">连接中</span></div>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <section>
+    <h2>当前状态<span class="tag" id="verTxt"></span></h2>
+    <div class="stats">
+      <div class="stat"><div class="k">本机 IPv6</div><div class="v mono" id="sAddr">—</div></div>
+      <div class="stat"><div class="k">上次变化</div><div class="v" id="sChange">—</div></div>
+      <div class="stat"><div class="k">上次上报</div><div class="v" id="sReport">—</div></div>
+      <div class="stat"><div class="k">下次检测</div><div class="v" id="sNext">—</div></div>
+    </div>
+    <div class="btns">
+      <button class="primary" id="btnCheck">立即检测并上报</button>
+      <button id="btnDiag">一键诊断</button>
+      <button class="ghost" id="btnLog">查看日志</button>
+      <button class="ghost" id="btnHistory">变化历史</button>
+    </div>
+    <div class="hint" id="lastMsg"></div>
+    <div id="depBox" style="display:none">
+      <div class="hint" id="depHint" style="color:var(--amber)"></div>
+      <div class="btns"><button id="btnInstallDep">一键安装缺失库</button></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>要维护的域名<span class="tag" id="domCount"></span></h2>
+    <table>
+      <thead><tr><th>域名</th><th>服务商</th><th>TTL</th><th>解析</th><th>启用</th><th></th></tr></thead>
+      <tbody id="domBody"></tbody>
+    </table>
+    <div id="domEmpty" class="empty">还没有域名，下面加一个</div>
+    <div class="row three" style="margin-top:12px">
+      <div><label>域名（如 home.example.com）</label><input id="newName" placeholder="home.example.com" autocomplete="off"></div>
+      <div><label>服务商</label><select id="newProv"></select></div>
+      <div><label>TTL 秒</label><input id="newTtl" type="number" value="600" min="60"></div>
+    </div>
+    <div class="btns"><button id="btnAddDom">＋ 添加域名</button></div>
+    <div class="hint">只改 AAAA（IPv6）记录，不动 A 记录；同一域名下多余的 AAAA 会自动清理成一条。</div>
+  </section>
+
+  <section id="qrSec" style="display:none">
+    <h2>手机扫码直接进<span class="tag">外面用流量也能开</span></h2>
+    <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
+      <img id="qrImg" width="132" height="132" style="background:#fff;border-radius:10px;padding:6px" alt="二维码">
+      <div style="min-width:0;flex:1">
+        <div class="mono" id="qrUrl" style="word-break:break-all;font-size:13px"></div>
+        <div class="hint" style="margin-top:8px">扫开后就是 FShare 网页版。打不开先点「一键诊断」——通常是路由器的 IPv6 防火墙没放行这个端口。</div>
+        <div class="btns" style="margin-top:8px"><button class="mini ghost" id="btnCopyUrl">复制地址</button></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>服务商配置<span class="tag">密钥只存在本机 config.json</span></h2>
+    <div id="provBox"></div>
+    <div class="hint">DNSPod 的 ID/Token 在 <a href="https://console.dnspod.cn/account/token" target="_blank" rel="noreferrer">DNSPod 控制台 → API 密钥</a> 生成；阿里云用 RAM 子账号的 AccessKey（只需 AliyunDNSFullAccess）；Cloudflare 用「编辑区域 DNS」权限的 API Token。</div>
+  </section>
+
+  <section>
+    <h2>本机地址来源</h2>
+    <select id="ipMode">
+      <option value="auto">自动挑选（推荐：稳定地址优先，避开临时地址）</option>
+      <option value="interface">固定用某个地址</option>
+      <option value="url">从网址获取（如路由器返回 IPv6 的接口）</option>
+    </select>
+    <div id="ipFixedBox" style="display:none"><label>固定地址</label><input id="ipFixed" class="mono" placeholder="2408:..."></div>
+    <div id="ipUrlBox" style="display:none"><label>取地址网址（返回纯 IP）</label><input id="ipUrl" placeholder="http://192.168.1.1/ipv6.txt"></div>
+    <div class="hint" id="candHint" style="margin-top:12px">检测到的候选地址：</div>
+    <div id="candBox"></div>
+  </section>
+
+  <section>
+    <h2>运行设置</h2>
+    <div class="hint" style="margin-bottom:16px">每一项都直接影响它的行为和资源占用。改完点下面「保存设置」，立刻生效，不用重启。</div>
+
+    <div class="field">
+      <label>检测间隔（秒）</label>
+      <input id="setInterval" type="number" min="5">
+      <div class="hint">多久看一眼本机 IPv6 有没有变。<b>20 秒实测只占 CPU 0.013%</b>，属于随手一看，不必为省资源调大。
+        调小只是更早发现变化；低于 10 秒没意义，因为运营商分配新地址本身就要几秒到几分钟。</div>
+    </div>
+
+    <div class="field">
+      <label>核对间隔（秒）</label>
+      <input id="setVerify" type="number" min="120">
+      <div class="hint">多久去 DNS 上验一次「记录还等不等于本机地址」。这是兜底：万一某次上报被漏掉、或记录被别的程序改掉，靠它抓出来。
+        调小＝更早发现异常，代价是多几次 DNS 查询；900 秒（15 分钟）适合家用。</div>
+    </div>
+
+    <div class="field">
+      <label>失败重试间隔（秒）</label>
+      <input id="setRetry" type="number" min="30">
+      <div class="hint">上报失败后隔多久再试一次。调小＝密钥修好后恢复更快，但连续打太勤会被服务商限流。
+        300 秒（5 分钟）是安全与及时的平衡点，建议不要低于 60。</div>
+    </div>
+
+    <div class="field">
+      <label>连续失败几次才提醒（次）</label>
+      <input id="setFailTimes" type="number" min="1">
+      <div class="hint">连着失败这么多次才弹托盘气泡，避免网络抖一下就报假警。改成 1 会非常敏感。
+        触发后约每小时再提醒一次，直到恢复正常。</div>
+    </div>
+
+    <div class="field">
+      <label>默认 TTL（秒）</label>
+      <input id="setTtl" type="number" min="60">
+      <div class="hint">DNS 缓存时长：别人查到你的域名后，结果能在缓存里存多久。调小＝地址变了之后更快生效，但查询更频繁；
+        600 秒是通用均衡值。新增域名默认用它，单个域名可以在上方表格里单独设。</div>
+    </div>
+
+    <div class="field">
+      <label>FShare 端口</label>
+      <input id="setFshare" type="number" min="1">
+      <div class="hint">只在「诊断」时用来测一下域名 + 这个端口能不能访问到文件服务（默认 8686）。
+        它不参与 DDNS 上报，不用 FShare 就保持默认。</div>
+    </div>
+
+    <div class="field">
+      <label>通知 Webhook（可空）</label>
+      <input id="setHook" placeholder="https://...">
+      <div class="hint">失败或恢复时推一条消息到钉钉 / 飞书 / Bark。留空也能用：程序会在本机右下角弹气泡，不会静默失败。</div>
+    </div>
+
+    <div class="switch"><input type="checkbox" id="setRecover"><span>恢复正常后也通知一次</span></div>
+    <div class="hint" style="margin:2px 0 12px">连着失败提醒过，等地址恢复、上报成功后再推一条“已恢复”。</div>
+
+    <div class="switch"><input type="checkbox" id="setOnStart"><span>启动后立刻上报一次</span></div>
+    <div class="hint" style="margin:2px 0 12px">开机自启时先核对一遍，避免带着旧记录跑。</div>
+
+    <div class="switch"><input type="checkbox" id="setClean"><span>顺手清掉同一域名的重复 AAAA 记录</span></div>
+    <div class="hint" style="margin:2px 0 12px">同一域名存在多条 AAAA 时只留最新那条，避免解析随机跳到旧地址。</div>
+
+    <div class="switch"><input type="checkbox" id="setPanelEnabled"><span>给本面板加访问密码</span></div>
+    <div class="hint" style="margin:2px 0 12px">面板默认只监听 127.0.0.1，外网和局域网都碰不到；加密码主要是防止本机其他登录用户打开面板改配置。</div>
+    <div id="panelPwdBox" style="display:none">
+      <div class="hint" id="panelNow" style="margin:0 0 8px"></div>
+      <label>新密码（留空 = 不改）</label>
+      <input type="password" id="setPanelPwd" autocomplete="new-password" placeholder="设置面板访问密码">
+    </div>
+
+    <div class="field">
+      <label>面板监听地址</label>
+      <select id="setBind">
+        <option value="127.0.0.1">仅本机（127.0.0.1，推荐）</option>
+        <option value="0.0.0.0">所有网卡（局域网其他电脑 / 手机可访问）</option>
+      </select>
+      <div class="hint">选「所有网卡」后，同一局域网内就能打开面板；建议同时开启上面的面板访问密码，避免别人进面板改配置。外网仍不能直接访问。</div>
+    </div>
+
+    <div class="btns">
+      <button class="primary" id="btnSave">保存设置</button>
+      <button class="ghost" id="btnExport">导出配置</button>
+      <button class="ghost" id="btnImport">导入配置</button>
+      <button class="ghost" id="btnAuto" data-on="0">开机自启：—</button>
+      <input type="file" id="fileImport" accept="application/json,.json" style="display:none">
+    </div>
+    <div class="hint" id="dirtyHint" style="display:none;color:var(--amber)">有还没保存的修改（页面自动刷新时不会覆盖你正在填的内容），填完点上面「保存设置」。</div>
+    <div class="hint">改完域名或密钥点「立即检测并上报」验证一次，看到「更新/新建」就通了。面板默认只监听 127.0.0.1，别人碰不到。</div>
+  </section>
+
+  <footer>DDNS 助手 · 绿色单文件版 · 日志在 logs/ 目录，保留 7 天</footer>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<div class="modal" id="modal">
+  <div class="sheet">
+    <div class="hd2"><b id="mTitle">日志</b><button class="mini ghost" style="margin-left:auto" id="mClose">关闭</button></div>
+    <div class="bd" id="mBody"></div>
+  </div>
+</div>
+
+<div class="modal" id="loginModal">
+  <div class="sheet" style="max-width:380px">
+    <div class="hd2"><b>DDNS 助手 · 面板已加密</b></div>
+    <div class="bd">
+      <label>访问密码</label>
+      <input type="password" id="loginPwd" placeholder="输入面板密码" autocomplete="current-password">
+      <div class="btns"><button class="primary" id="btnLogin">登录</button></div>
+      <div class="hint" id="loginErr" style="color:var(--red)"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+let S = null, tickTimer = null;
+
+function toast(msg, bad){
+  const t = $('#toast');
+  t.textContent = msg;
+  t.className = 'toast show' + (bad ? ' bad' : '');
+  clearTimeout(t._t);
+  t._t = setTimeout(()=>{ t.className='toast'; }, 2600);
+}
+function fmt(ts){
+  if(!ts) return '—';
+  const d = new Date(ts*1000);
+  const p = n => String(n).padStart(2,'0');
+  return `${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+}
+function ago(sec){
+  if(sec == null) return '—';
+  if(sec < 60) return sec + ' 秒后';
+  if(sec < 3600) return Math.round(sec/60) + ' 分钟后';
+  return Math.round(sec/3600) + ' 小时后';
+}
+async function api(path, opt){
+  opt = opt || {};
+  const t = localStorage.getItem('ddns_token');
+  opt.headers = Object.assign({'Content-Type':'application/json'}, opt.headers || {});
+  if(t) opt.headers['X-Ddns-Token'] = t;
+  const r = await fetch(path, opt);
+  if(r.status === 401){
+    localStorage.removeItem('ddns_token');
+    showLogin();
+    const err = new Error('需要密码'); err.status = 401; throw err;
+  }
+  return await r.json();
+}
+
+function showLogin(){
+  $('#loginErr').textContent = '';
+  $('#loginModal').classList.add('show');
+  setTimeout(()=>$('#loginPwd').focus(), 50);
+}
+async function doLogin(){
+  const pwd = $('#loginPwd').value;
+  try{
+    const r = await api('/api/login', {method:'POST', body: JSON.stringify({password: pwd})});
+    if(r.ok){
+      if(r.token) localStorage.setItem('ddns_token', r.token);
+      $('#loginModal').classList.remove('show');
+      $('#loginPwd').value = '';
+      await load();
+    } else {
+      $('#loginErr').textContent = r.error || '密码错误';
+    }
+  }catch(e){ $('#loginErr').textContent = '登录请求失败'; }
+}
+
+// 有未保存改动 / 光标在输入框里时，自动刷新只更新状态，不动表单，避免把正在填的内容刷掉
+let DIRTY = false;
+
+function markDirty(){
+  DIRTY = true;
+  const h = $('#dirtyHint');
+  if(h) h.style.display = 'block';
+  const b = $('#btnSave');
+  if(b) b.textContent = '保存设置 •';
+}
+
+function clearDirty(){
+  DIRTY = false;
+  const h = $('#dirtyHint');
+  if(h) h.style.display = 'none';
+  const b = $('#btnSave');
+  if(b) b.textContent = '保存设置';
+}
+
+function canFillForm(){
+  const a = document.activeElement;
+  const typing = a && a.matches && a.matches('input,select,textarea') && a.type !== 'checkbox';
+  return !DIRTY && !typing;
+}
+
+async function load(force){
+  if(SAVING && !force) return;
+  try{
+    S = await api('/api/state');
+    render();
+    $('#dot').className = 'dot ' + (S.last_report && S.last_report.ok === false ? 'err' : 'on');
+    $('#statusTxt').textContent = S.last_report && S.last_report.ok === false ? '上报失败' : '运行中';
+  }catch(e){
+    $('#dot').className = 'dot err';
+    $('#statusTxt').textContent = '连不上';
+  }
+}
+
+function render(){
+  const c = S.config;
+  $('#verTxt').textContent = 'v' + S.version;
+  $('#sAddr').textContent = S.last_addr || '未检测到';
+  $('#sAddr').style.color = S.last_addr ? '' : 'var(--amber)';
+  $('#sChange').textContent = fmt(S.last_change);
+  const lr = S.last_report || {};
+  $('#sReport').textContent = lr.time ? fmt(lr.time) : '还没上报';
+  $('#sNext').textContent = ago(S.next_in);
+
+  // 可选库缺失提示（不影响域名上报）
+  const opt = S.optional || {};
+  const miss = [];
+  if(!opt.qrcode) miss.push('qrcode（二维码）');
+  if(!opt.pil) miss.push('Pillow（图片处理）');
+  $('#depBox').style.display = miss.length ? 'block' : 'none';
+  $('#depHint').textContent = miss.length ? '未装可选库：' + miss.join('、') + '；可用本地离线包一键安装' : '';
+
+  const okCount = (lr.items||[]).filter(i=>i.ok).length;
+  if(lr.time){
+    $('#lastMsg').innerHTML = lr.ok
+      ? `上次上报全部成功（${okCount}/${(lr.items||[]).length}）· ${(lr.items||[]).map(i=>i.name+'：'+i.msg).join('；')}`
+      : `<span style="color:var(--red)">上次上报失败：${(lr.items||[]).filter(i=>!i.ok).map(i=>i.name+'：'+i.msg).join('；')}</span>`;
+  } else if(S.last_error){
+    $('#lastMsg').innerHTML = `<span style="color:var(--amber)">${S.last_error}</span>`;
+  } else {
+    $('#lastMsg').textContent = '等第一次检测…';
+  }
+
+  // 表单类区域：用户正在填/有未保存改动时不覆盖，免得每 5 秒刷新把输入清掉
+  if(!canFillForm()) return;
+
+  // 域名表
+  const list = c.domains || [];
+  $('#domCount').textContent = list.length ? list.length + ' 个' : '';
+  $('#domEmpty').style.display = list.length ? 'none' : 'block';
+  const sig = JSON.stringify(list.map(d=>{
+    const res = (S.resolve||{})[d.name] || [];
+    const st = !res.length ? 'none' : ((S.last_addr && res.includes(S.last_addr)) ? 'ok' : 'diff:' + res.join(','));
+    return [d.name, d.provider, d.ttl, d.enabled !== false, st];
+  }));
+  // 没变化就别重画，避免整表闪一下
+  const domChanged = $('#domBody').dataset.sig !== sig;
+  if(domChanged) $('#domBody').dataset.sig = sig;
+  if(domChanged) $('#domBody').innerHTML = list.map((d,i)=>{
+    const res = (S.resolve||{})[d.name] || [];
+    let badge = '<span class="badge">未查到</span>';
+    if(res.length){
+      const ok = S.last_addr && res.includes(S.last_addr);
+      badge = ok ? '<span class="badge ok">已同步</span>'
+                 : '<span class="badge warn" title="'+res.join(',')+'">不一致</span>';
+    }
+    const provOpts = Object.entries(S.providers||{}).map(([k,v])=>
+      `<option value="${k}" ${d.provider===k?'selected':''}>${v}</option>`).join('');
+    return `<tr>
+      <td class="mono" style="word-break:break-all">${d.name}</td>
+      <td><select data-sp="${i}" style="width:100%;padding:4px 6px;font-size:12px;border-radius:7px">${provOpts}</select></td>
+      <td><input data-ttl="${i}" type="number" min="60" value="${d.ttl}" style="width:70px;padding:4px 6px;font-size:12px;border-radius:7px"></td>
+      <td>${badge}</td>
+      <td><input data-en="${i}" type="checkbox" ${d.enabled === false ? '' : 'checked'} title="关掉后不再给这个域名上报"></td>
+      <td style="text-align:right;white-space:nowrap">
+        <button class="mini ghost" data-check="${i}">测</button>
+        <button class="mini danger" data-del="${i}">删</button>
+      </td></tr>`;
+  }).join('');
+
+  // 扫码区
+  const firstDom = (list[0] || {}).name;
+  if(firstDom){
+    const url = `http://${firstDom}:${c.fshare_port || 8686}`;
+    $('#qrSec').style.display = 'block';
+    $('#qrUrl').textContent = url;
+    if($('#qrImg').dataset.url !== url){
+      $('#qrImg').dataset.url = url;
+      $('#qrImg').src = '/api/qr?text=' + encodeURIComponent(url);
+    }
+  } else {
+    $('#qrSec').style.display = 'none';
+  }
+
+  // 服务商下拉
+  const provSel = $('#newProv');
+  if(!provSel.options.length){
+    provSel.innerHTML = Object.entries(S.providers).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');
+  }
+
+  // 服务商配置卡（值变了才重建，免得把正在输入的内容冲掉）
+  const psig = JSON.stringify(Object.entries(S.providers || {}).map(([k, v]) => {
+    const p = c.providers[k] || {};
+    return [k, v, Object.keys(p).filter(x => x.startsWith('has_')).map(x => p[x]),
+            Object.keys(p).filter(x => x.startsWith('mask_')).map(x => p[x])];
+  }));
+  if($('#provBox').dataset.sig !== psig){
+    $('#provBox').dataset.sig = psig;
+    $('#provBox').innerHTML = Object.entries(S.providers).map(([k,v])=>{
+      if(k === 'dryrun') return '';
+      const p = c.providers[k] || {};
+      const mask = (field) => p['mask_' + field] ? String(p['mask_' + field]) : '';
+      let fields = '', now = '';
+      if(k === 'dnspod') fields = `
+        <div class="row two"><div><label>ID（Token ID）</label><input data-prov="${k}" data-key="id" placeholder="点这里输入新的 ID（留空=不改）"></div>
+        <div><label>Token</label><input data-prov="${k}" data-key="token" placeholder="点这里输入新的 Token（留空=不改）"></div></div>`;
+      if(k === 'aliyun') fields = `
+        <div class="row two"><div><label>AccessKey ID</label><input data-prov="${k}" data-key="ak" placeholder="点这里输入新的 AccessKey ID（留空=不改）"></div>
+        <div><label>AccessKey Secret</label><input data-prov="${k}" data-key="sk" placeholder="点这里输入新的 Secret（留空=不改）"></div></div>`;
+      if(k === 'cloudflare') fields = `
+        <div><label>API Token</label><input data-prov="${k}" data-key="token" placeholder="点这里输入新的 API Token（留空=不改）"></div>`;
+      if(k === 'dnspod') now = `现有 ID ${mask('id') || '—'} · Token ${mask('token') || '—'}`;
+      if(k === 'aliyun') now = `现有 AK ${mask('ak') || '—'} · Secret ${mask('sk') || '—'}`;
+      if(k === 'cloudflare') now = `现有 Token ${mask('token') || '—'}`;
+      return `<div class="prov"><div class="top"><b>${v}</b>
+        <span class="badge ${p.has_id || p.has_ak || p.has_token ? 'ok':''}">${p.has_id || p.has_ak || p.has_token ? '已配置':'未配置'}</span>
+        <button class="mini ghost" data-fill="${k}">填入现有值改</button>
+        <button class="mini ghost" data-test="${k}">测试连接</button></div>${fields}
+        <div class="hint" style="margin:6px 0 0">${now}（想改就先点「填入现有值改」，改完拉到最下面点「保存设置」）</div></div>`;
+    }).join('') + `<div class="prov"><div class="top"><b>${S.providers.dryrun}</b>
+      <span class="badge">先用它试界面</span><button class="mini ghost" data-test="dryrun">测试</button></div>
+      <div class="hint" style="margin:6px 0 0">选它当服务商，只会显示"本该写什么"，不会真的改 DNS，适合先看流程。</div></div>`;
+  }
+
+  // 地址来源
+  $('#ipMode').value = c.ipv6.mode || 'auto';
+  $('#ipFixed').value = c.ipv6.interface || '';
+  $('#ipUrl').value = c.ipv6.url || '';
+  toggleIpBox();
+  $('#candBox').innerHTML = (S.candidates||[]).length ? S.candidates.map(x=>`
+    <div class="cand"><span class="addr">${x.addr}</span>
+      <span class="tagline">${x.iface || ''} ${x.suffix ? '·'+x.suffix : ''} ${x.addr===S.last_addr?'· 正在用':''}</span>
+      <button class="mini use" data-use="${x.addr}">用这个</button></div>`).join('')
+    : `<div class="empty">没检测到全局 IPv6 · 检查光猫/路由是否开启 IPv6</div>`;
+
+  // 设置
+  $('#setInterval').value = c.interval;
+  $('#setVerify').value = c.verify_every;
+  $('#setRetry').value = c.retry_after;
+  $('#setFailTimes').value = (c.webhook && c.webhook.fail_times) || 3;
+  $('#setTtl').value = c.ttl;
+  $('#setFshare').value = c.fshare_port;
+  $('#setHook').value = c.webhook.url || '';
+  $('#setRecover').checked = (c.webhook || {}).on_recover !== false;
+  $('#setOnStart').checked = !!c.report_on_start;
+  $('#setClean').checked = c.clean_dupes !== false;
+  const panel = c.panel || {};
+  $('#setPanelEnabled').checked = !!panel.enabled;
+  $('#panelPwdBox').style.display = panel.enabled ? 'block' : 'none';
+  $('#panelNow').textContent = panel.password_set ? ('当前密码：' + panel.password_masked) : '当前未设密码';
+  $('#setBind').value = c.bind || '127.0.0.1';
+  if(!$('#btnAuto').dataset.ready) loadAuto();   // 只查一次自启状态，别每轮都起子进程
+}
+
+async function loadAuto(){
+  try{
+    const r = await api('/api/autostart');
+    const b = $('#btnAuto');
+    b.dataset.on = r.enabled ? '1' : '0';
+    b.dataset.ready = '1';
+    b.textContent = '开机自启：' + (r.enabled ? '已开' : '已关');
+  }catch(e){ /* 老版本没这个接口就不显示 */ }
+}
+
+function toggleIpBox(){
+  const m = $('#ipMode').value;
+  $('#ipFixedBox').style.display = m === 'interface' ? 'block' : 'none';
+  $('#ipUrlBox').style.display = m === 'url' ? 'block' : 'none';
+}
+
+function collectConfig(){
+  const providers = {};
+  document.querySelectorAll('[data-prov]').forEach(el=>{
+    providers[el.dataset.prov] = providers[el.dataset.prov] || {};
+    providers[el.dataset.prov][el.dataset.key] = el.value.trim();
+  });
+  return {
+    interval: +$('#setInterval').value || 20,
+    verify_every: +$('#setVerify').value || 900,
+    retry_after: +$('#setRetry').value || 300,
+    ttl: +$('#setTtl').value || 600,
+    fshare_port: +$('#setFshare').value || 8686,
+    report_on_start: $('#setOnStart').checked,
+    clean_dupes: $('#setClean').checked,
+    webhook: { url: $('#setHook').value.trim(), fail_times: +$('#setFailTimes').value || 3, on_recover: $('#setRecover').checked },
+    ipv6: { mode: $('#ipMode').value, interface: $('#ipFixed').value.trim(), url: $('#ipUrl').value.trim() },
+    providers,
+    bind: $('#setBind').value,
+    panel: { enabled: $('#setPanelEnabled').checked, password: $('#setPanelPwd').value.trim() },
+    domains: (S.config.domains || [])
+  };
+}
+
+let SAVING = false;
+async function saveConfig(silent){
+  if(SAVING) return false;
+  // 输入框里还没点「＋添加域名」的有效域名，一并提交，避免只打字没入列就保存导致丢失
+  const boxName = ($('#newName').value || '').trim().toLowerCase();
+  if(boxName){
+    if(!boxName.includes('.')){ toast('域名写完整，例如 home.example.com', true); return false; }
+    if(!(S.config.domains||[]).some(d=>d.name===boxName)){
+      S.config.domains.push({name: boxName, provider: $('#newProv').value,
+        ttl: +$('#newTtl').value || 600, enabled: true});
+    }
+  }
+  SAVING = true;
+  const btn = $('#btnSave');
+  const prevBtn = btn ? btn.textContent : '';
+  try{
+    const cfg = collectConfig();
+    const r = await api('/api/config', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(cfg)});
+    if(r.ok){
+      // 改了面板密码：用新密码换一次新 token，避免当前会话带着旧凭据被拦
+      if(cfg.panel.enabled && cfg.panel.password){
+        try{
+          const lr = await api('/api/login', {method:'POST', body: JSON.stringify({password: cfg.panel.password})});
+          if(lr.ok && lr.token) localStorage.setItem('ddns_token', lr.token);
+        }catch(e){}
+      }
+      $('#setPanelPwd').value = '';
+      $('#newName').value = '';
+      clearDirty();
+      if(btn) btn.textContent = '保存设置';
+      if(!silent) toast(r.rebound ? '设置已保存，监听地址已切换' : '设置已保存');
+      await load(true);
+      return true;
+    }
+    toast('保存失败：' + (r.error||'后端拒绝了本次保存'), true);
+    if(btn) btn.textContent = prevBtn;
+    return false;
+  }catch(e){
+    toast('保存失败：' + (e && e.status === 401 ? '登录已过期，重新进面板再改' : '网络请求失败，没保存上'), true);
+    if(btn) btn.textContent = prevBtn;
+    return false;
+  }finally{
+    SAVING = false;
+  }
+}
+
+// ---------- 事件
+$('#btnCheck').onclick = async e => {
+  const b = e.target; b.disabled = true; b.textContent = '检测中…';
+  try{
+    const r = await api('/api/check', {method:'POST', headers:{'Content-Type':'application/json'}, body:'{}'});
+    await load();
+    if(r.ok) toast('上报成功：' + (S.last_addr||''));
+    else toast('上报失败：' + ((S.last_report||{}).items||[]).filter(i=>!i.ok).map(i=>i.msg).join('；') || '看日志', true);
+  }catch(e){ toast('请求失败', true); }
+  b.disabled = false; b.textContent = '立即检测并上报';
+};
+
+$('#btnDiag').onclick = async e => {
+  const b = e.target; b.disabled = true; b.textContent = '诊断中…';
+  try{
+    const r = await api('/api/diag');
+    openModal('一键诊断', r.items.map(it=>`
+      <div class="diag"><div class="ic ${it.ok?'ok':'no'}">${it.ok?'✓':'!'}</div>
+      <div><div class="t">${it.name}</div><div class="d">${it.detail||''}</div></div></div>`).join('') +
+      `<div class="hint">诊断只在本机跑，手机在外面连不上，多半是路由 IPv6 防火墙没放行端口，或者对方 Wi-Fi 没有 IPv6。</div>`);
+  }catch(e){ toast('诊断失败', true); }
+  b.disabled = false; b.textContent = '一键诊断';
+};
+
+$('#btnLog').onclick = async () => { await load(); await showLogs(); };
+async function showLogs(){
+  const r = await api('/api/logs?lines=300');
+  openModal('最近日志', `<pre>${(r.lines||[]).reverse().join('\n') || '还没有日志'}</pre>`);
+}
+
+$('#btnHistory').onclick = async () => {
+  const r = await api('/api/history');
+  const h = r.history || [];
+  openModal('变化历史', h.length ? h.map(x=>`
+    <div class="diag"><div class="ic ${x.ok?'ok':'no'}">${x.changed?'↻':'·'}</div>
+    <div><div class="t mono">${x.addr}</div>
+    <div class="d">${fmt(x.time)} · ${x.changed?('从 '+(x.old||'空')+' 变过来'):'地址没变，仅重报'} · ${(x.items||[]).map(i=>i.name+(i.ok?'✓':'✗')).join(' ')}</div></div></div>`).join('')
+    : '<div class="empty">还没有记录</div>');
+};
+
+$('#domBody').onclick = async e => {
+  const del = e.target.dataset.del, chk = e.target.dataset.check;
+  if(del !== undefined){
+    const prev = JSON.parse(JSON.stringify(S.config.domains||[]));
+    S.config.domains.splice(+del, 1);
+    const ok = await saveConfig(true);
+    if(ok) toast('已删除');
+    else { S.config.domains = prev; await load(); }
+  }
+  if(chk !== undefined){
+    const d = S.config.domains[+chk];
+    const got = (S.resolve||{})[d.name] || [];
+    toast(got.length ? `${d.name} → ${got.join(', ')}` : `${d.name} 暂时查不到 AAAA`, !got.length);
+  }
+};
+
+// 域名行内改服务商 / TTL / 是否启用
+$('#domBody').onchange = async e => {
+  const sp = e.target.dataset.sp, ttl = e.target.dataset.ttl, en = e.target.dataset.en;
+  if(sp === undefined && ttl === undefined && en === undefined) return;
+  const prev = JSON.parse(JSON.stringify(S.config.domains||[]));
+  if(sp !== undefined){ S.config.domains[+sp].provider = e.target.value; }
+  else if(ttl !== undefined){
+    const v = Math.max(60, +e.target.value || 600);
+    e.target.value = v;
+    S.config.domains[+ttl].ttl = v;
+  }
+  else if(en !== undefined){ S.config.domains[+en].enabled = e.target.checked; }
+  const ok = await saveConfig(true);
+  if(ok) toast('已保存，点「立即检测并上报」生效');
+  else { S.config.domains = prev; await load(); }
+};
+
+$('#btnAuto').onclick = async e => {
+  const b = e.target;
+  const on = b.dataset.on === '1';
+  b.disabled = true;
+  try{
+    const r = await api('/api/autostart', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({enable: !on})});
+    if(r.ok){ toast(!on ? '已设为开机自启（下次登录 Windows 生效）' : '已取消开机自启'); }
+    else toast('设置失败：' + (r.error || ''), true);
+  }catch(err){ toast('设置失败', true); }
+  b.disabled = false;
+  await loadAuto();
+};
+
+$('#btnAddDom').onclick = async () => {
+  const name = $('#newName').value.trim().toLowerCase();
+  if(!name || !name.includes('.')) return toast('域名写完整，例如 home.example.com', true);
+  if((S.config.domains||[]).some(d=>d.name===name)) return toast('这个域名已经在列表里了', true);
+  const prev = JSON.parse(JSON.stringify(S.config.domains||[]));
+  S.config.domains.push({name, provider: $('#newProv').value, ttl: +$('#newTtl').value || 600, enabled: true});
+  const ok = await saveConfig(true);
+  if(ok){ $('#newName').value=''; toast('已添加，点「立即检测并上报」试一次'); }
+  else { S.config.domains = prev; await load(); }
+};
+
+$('#provBox').onclick = async e => {
+  const fill = e.target.dataset.fill;
+  if(fill){
+    try{
+      const r = await api('/api/secrets?provider=' + encodeURIComponent(fill));
+      if(!r.ok) return toast(r.error || '取不到现有值', true);
+      const vals = r.values || {};
+      let n = 0;
+      document.querySelectorAll(`[data-prov="${fill}"]`).forEach(inp => {
+        const v = vals[inp.dataset.key];
+        if(v){ inp.value = v; n++; }
+      });
+      if(n){ markDirty(); toast('已填入现有值，改完拉到底部点「保存设置」'); }
+      else toast('这家还没保存过密钥，直接在框里填新的', true);
+    }catch(err){ toast('取不到现有值', true); }
+    return;
+  }
+  const t = e.target.dataset.test;
+  if(!t) return;
+  e.target.disabled = true;
+  const old = e.target.textContent;
+  e.target.textContent = '测试中…';
+  try{
+    await saveConfig(true);
+    const r = await api('/api/test', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({provider:t})});
+    toast(r.msg || (r.ok?'连接正常':'失败'), !r.ok);
+  }catch(err){ toast('测试失败', true); }
+  e.target.disabled = false; e.target.textContent = old;
+};
+
+$('#candBox').onclick = async e => {
+  const a = e.target.dataset.use;
+  if(!a) return;
+  $('#ipMode').value = 'interface';
+  $('#ipFixed').value = a;
+  toggleIpBox();
+  await saveConfig(true);
+  toast('已固定用 ' + a + '，点「立即检测并上报」生效');
+};
+
+$('#ipMode').onchange = toggleIpBox;
+$('#btnCopyUrl').onclick = async () => {
+  const txt = $('#qrUrl').textContent;
+  try{ await navigator.clipboard.writeText(txt); toast('已复制 ' + txt); }
+  catch(e){
+    const ta = document.createElement('textarea');
+    ta.value = txt; document.body.appendChild(ta); ta.select();
+    document.execCommand('copy'); ta.remove(); toast('已复制');
+  }
+};
+$('#btnSave').onclick = () => saveConfig();
+
+$('#btnInstallDep').onclick = async () => {
+  const b = $('#btnInstallDep');
+  b.disabled = true; b.textContent = '安装中…';
+  try{
+    const r = await api('/api/install-optional', {method:'POST', headers:{'Content-Type':'application/json'}, body:'{}'});
+    if(r.ok){ toast('可选库安装完成'); await load(); }
+    else toast('安装失败：' + (r.msg || r.error || ''), true);
+  }catch(e){ toast('安装请求失败', true); }
+  b.disabled = false; b.textContent = '一键安装缺失库';
+};
+
+$('#btnLogin').onclick = doLogin;
+$('#loginPwd').onkeydown = e => { if(e.key === 'Enter') doLogin(); };
+$('#setPanelEnabled').onchange = () => {
+  $('#panelPwdBox').style.display = $('#setPanelEnabled').checked ? 'block' : 'none';
+  markDirty();
+};
+
+$('#btnExport').onclick = () => { location.href = '/api/export'; };
+
+$('#btnImport').onclick = () => $('#fileImport').click();
+$('#fileImport').onchange = async e => {
+  const f = e.target.files[0];
+  if(!f) return;
+  try{
+    const txt = await f.text();
+    const obj = JSON.parse(txt);
+    const r = await api('/api/import', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(obj)});
+    if(r.ok){ toast('配置已导入'); await load(); } else toast('导入失败', true);
+  }catch(err){ toast('文件不是有效 JSON', true); }
+  e.target.value = '';
+};
+
+function openModal(title, html){
+  $('#mTitle').textContent = title;
+  $('#mBody').innerHTML = html;
+  $('#modal').classList.add('show');
+}
+$('#mClose').onclick = () => $('#modal').classList.remove('show');
+$('#modal').onclick = e => { if(e.target.id === 'modal') $('#modal').classList.remove('show'); };
+
+// 用户一动手就置脏：之后 5 秒轮询只刷状态区，不覆盖表单
+document.addEventListener('input', e => {
+  if(e.target.matches('input:not([type=checkbox]):not([type=file]),textarea')) markDirty();
+});
+document.addEventListener('change', e => {
+  if(e.target.matches('select,input[type=number]')) markDirty();
+});
+// 数字框点进去就全选，直接输入新值替换旧值（避免出现 2025 这种拼接）
+document.addEventListener('focusin', e => {
+  if(e.target.matches('input[type=number]')) setTimeout(() => e.target.select(), 0);
+});
+
+load();
+setInterval(load, 5000);
+setInterval(()=>{
+  if(!S) return;
+  const left = (S.next_in||0) - 5 * Math.floor((Date.now() - S.now*1000)/5000);
+  $('#sNext').textContent = ago(Math.max(0, left));
+}, 1000);
+</script>
+</body>
+</html>

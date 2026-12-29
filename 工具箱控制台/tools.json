@@ -1,0 +1,64 @@
+{
+  "console_port": 8700,
+  "pythonw": "",
+  "tools": [
+    {
+      "id": "fshare",
+      "name": "FShare 文件互通",
+      "desc": "手机连电脑，局域网 + IPv6 域名直连",
+      "port": 8686,
+      "cwd": "{base}\\局域网文件互通\\server",
+      "start": [
+        "{pythonw}",
+        "fshare.py"
+      ],
+      "home": "http://127.0.0.1:8686",
+      "settings": "http://127.0.0.1:8686/settings",
+      "autostart": "FShare"
+    },
+    {
+      "id": "ddns",
+      "name": "DDNS 助手",
+      "desc": "动态 IPv6 自动同步到域名",
+      "port": 8690,
+      "cwd": "{base}\\DDNS助手",
+      "start": [
+        "{pythonw}",
+        "ddns.py",
+        "--no-browser"
+      ],
+      "home": "http://127.0.0.1:8690",
+      "settings": "http://127.0.0.1:8690",
+      "autostart": "DDNS助手"
+    },
+    {
+      "id": "rustdesk",
+      "name": "RustDesk 远程控制",
+      "desc": "Windows 服务 · 手机/电脑互控（当前官方节点 rs-ny）",
+      "kind": "service",
+      "service": "RustDesk",
+      "port": 0,
+      "home": "",
+      "settings": "",
+      "app": "C:\\Program Files\\RustDesk\\rustdesk.exe",
+      "folder": "{base}\\软件安装包\\RustDesk"
+    },
+    {
+      "name": "相册同步 Syncthing",
+      "id": "syncthing",
+      "desc": "手机照片自动备份到收件箱 · P2P 加密同步，后台无窗口运行，可在本页启停",
+      "port": 8384,
+      "home": "http://127.0.0.1:8384",
+      "settings": "http://127.0.0.1:8384",
+      "app": "{base}\\Syncthing\\syncthing.exe",
+      "folder": "{base}\\Syncthing",
+      "kind": "managed",
+      "start": [
+        "{pythonw}",
+        "{base}\\Syncthing\\start_hidden.pyw"
+      ],
+      "cwd": "{base}\\Syncthing",
+      "autostart": "Syncthing"
+    }
+  ]
+}

@@ -1,0 +1,2721 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1">
+<meta name="theme-color" content="#101418">
+<title>FShare 文件互通</title>
+<script>
+(function () {
+  if (location.protocol !== 'file:') return;
+  var target = 'http://127.0.0.1:8686/';
+  function showMask(offline) {
+    if (document.getElementById('fileProtocolMask')) return;
+    var mask = document.createElement('div');
+    mask.id = 'fileProtocolMask';
+    mask.style.cssText = 'position:fixed;inset:0;z-index:999999;background:rgba(8,12,16,.97);color:#E9F0F8;display:flex;align-items:center;justify-content:center;padding:24px;font-family:"Microsoft YaHei",sans-serif';
+    mask.innerHTML = '<div style="max-width:560px;line-height:1.8;border:1px solid #2A3542;border-radius:16px;padding:24px;background:#1B222B">' +
+      '<div style="font-size:20px;font-weight:700;margin-bottom:10px">正在打开 FShare 服务…</div>' +
+      (offline
+        ? '<div style="color:#8B9AAB;font-size:14px">后台服务未运行。请先双击 <b>启动服务.bat</b>，启动后访问：</div>'
+        : '<div style="color:#8B9AAB;font-size:14px">已检测到 FShare 服务，若没有自动跳转，请点下面地址：</div>') +
+      '<p style="margin:16px 0"><a href="' + target + '" style="color:#3F9CFF;font-size:18px;font-weight:700">http://127.0.0.1:8686/</a></p>' +
+      '<div style="color:#718094;font-size:13px">机器码由电脑端 fshare.py 生成，手机网页必须通过 8686 端口访问。</div></div>';
+    document.body.appendChild(mask);
+  }
+  window.addEventListener('DOMContentLoaded', function () {
+    showMask(false);
+    var ctrl = new AbortController();
+    setTimeout(function () { ctrl.abort(); }, 1500);
+    fetch(target + 'api/ping', { mode: 'no-cors', cache: 'no-store', signal: ctrl.signal })
+      .then(function () { location.replace(target); })
+      .catch(function () { showMask(true); });
+  });
+})();
+</script>
+<link rel="manifest" href="/manifest.webmanifest">
+<style>
+  :root{
+    --bg:#0F1318; --card:#1B222B; --card2:#222C37; --line:#2A3542;
+    --txt:#E9F0F8; --dim:#8B9AAB; --accent:#3F9CFF; --danger:#FF5C5C;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%}
+  body{
+    background:var(--bg);color:var(--txt);
+    font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    display:flex;flex-direction:column;overflow:hidden;
+    padding-bottom:env(safe-area-inset-bottom);
+  }
+  button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+  .top{padding:10px 12px 6px;background:var(--bg);flex:none}
+  .bar{display:flex;align-items:center;gap:6px;margin-bottom:8px}
+  .icon-btn{width:38px;height:38px;border-radius:10px;background:var(--card);display:grid;place-items:center;font-size:17px;flex:none}
+  .icon-btn:active{background:var(--card2)}
+  .path{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;overflow:hidden;padding:0 2px}
+  .path .p1{font-size:14px;color:var(--txt);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .path .p1 b{color:var(--accent);font-weight:600}
+  .path .p1 .cp{color:var(--accent);text-decoration:underline dotted;text-underline-offset:2px}
+  .path .p1 .cur{color:var(--txt);font-weight:600}
+  .path .p1 .sep{color:#5E6E7F}
+  .path .p2{font-size:10px;color:#5E6E7F;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:1px}
+  .chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+  .chips::-webkit-scrollbar{display:none}
+  .chip{flex:none;padding:7px 14px;border-radius:999px;background:var(--card);color:var(--dim);font-size:13px}
+  .chip.on{background:var(--accent);color:#fff}
+  .search{margin:6px 0 2px;display:flex;align-items:center;gap:8px;background:var(--card);border-radius:10px;padding:9px 12px}
+  .search input{flex:1;background:none;border:0;outline:0;color:var(--txt);font-size:14px}
+  .search input::placeholder{color:#6B7A8C}
+
+  main{flex:1;overflow-y:auto;padding:8px 12px 96px;-webkit-overflow-scrolling:touch}
+  .list{display:flex;flex-direction:column;gap:8px}
+  .row{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:14px;padding:10px 12px;min-height:64px}
+  .row.sel{background:#20303F;outline:2px solid var(--accent);outline-offset:-2px}
+  .thumb{width:44px;height:44px;border-radius:10px;object-fit:cover;background:var(--card2);flex:none;display:block}
+  .ico{width:44px;height:44px;border-radius:10px;background:var(--card2);display:grid;place-items:center;font-size:22px;flex:none}
+  .meta{flex:1;min-width:0}
+  .name{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .sub{font-size:12px;color:var(--dim);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .check{width:22px;height:22px;border-radius:50%;border:2px solid #4A5867;flex:none;display:grid;place-items:center;font-size:13px;color:#fff}
+  .check.on{background:var(--accent);border-color:var(--accent)}
+  .check.hide{display:none}
+
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+  .cell{position:relative;aspect-ratio:1/1;border-radius:12px;overflow:hidden;background:var(--card)}
+  .cell.sel{outline:3px solid var(--accent);outline-offset:-3px}
+  .cell img{width:100%;height:100%;object-fit:cover;display:block}
+  .cell .big{width:100%;height:100%;display:grid;place-items:center;font-size:30px}
+  .cell .cap{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(transparent,rgba(0,0,0,.78));padding:14px 6px 5px;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .cell .check{position:absolute;left:6px;top:6px;background:rgba(0,0,0,.45)}
+
+  .empty{text-align:center;color:var(--dim);padding:60px 20px;font-size:14px;line-height:1.8}
+
+  .dock{position:fixed;left:0;right:0;bottom:0;background:#131A22;border-top:1px solid var(--line);padding:10px 12px calc(10px + env(safe-area-inset-bottom));display:flex;gap:10px}
+  .dock button{flex:1;height:46px;border-radius:12px;font-size:15px;background:var(--card);color:var(--txt)}
+  .dock button.primary{background:var(--accent);color:#fff;font-weight:600}
+  .dock button:active{opacity:.85}
+  .dock button:disabled{opacity:.38;cursor:not-allowed}
+  .dock.selbar button{font-size:13px;padding:0 4px}
+  .dock .danger{background:#3A2028;color:#FF8B8B}
+  .dock .ghost{background:transparent;color:var(--dim)}
+
+  .sheet{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:flex-end;z-index:40}
+  .sheet.on{display:flex}
+  .sheet .panel{width:100%;background:#161E27;border-radius:16px 16px 0 0;padding:8px 0 calc(8px + env(safe-area-inset-bottom));max-height:80vh;overflow:auto}
+  .sheet .item{padding:15px 20px;font-size:16px;border-bottom:1px solid #202A35}
+  .sheet .item:last-child{border:0}
+  .sheet .item.danger{color:var(--danger)}
+  .sheet .title{padding:12px 20px;color:var(--dim);font-size:13px}
+  .dq{padding:14px 18px calc(16px + env(safe-area-inset-bottom))}
+  .dq-h{font-size:16px;font-weight:600;margin-bottom:6px}
+  .dq-hint{font-size:12.5px;color:var(--dim);line-height:1.65;margin-bottom:12px}
+  .dq-cur{display:flex;align-items:center;gap:11px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:11px 12px;margin-bottom:10px}
+  .dq-ic{width:40px;height:40px;border-radius:10px;background:var(--card2);display:grid;place-items:center;font-size:20px;flex:none}
+  .dq-nm{font-size:14px;line-height:1.35;word-break:break-all}
+  .dq-sz{font-size:12px;color:var(--dim);margin-top:3px}
+  .dq-list{max-height:24vh;overflow:auto;margin-bottom:12px;border-top:1px solid #202A35}
+  .dq-li{display:flex;align-items:center;gap:9px;padding:9px 2px;border-bottom:1px solid #202A35;font-size:13px}
+  .dq-li .st{width:20px;flex:none;text-align:center;color:var(--dim);font-size:13px}
+  .dq-li .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .dq-li.done .st{color:#34D399}
+  .dq-li.skip{opacity:.45}
+  .dq-li.cur .nm{color:var(--accent);font-weight:600}
+  .dq-li button{background:none;color:var(--accent);font-size:12px;flex:none;padding:2px 4px}
+  .dq-main{width:100%;height:48px;border-radius:12px;background:var(--accent);color:#fff;font-size:16px;font-weight:600}
+  .dq-row2{display:flex;gap:10px;margin-top:10px}
+  .dq-row2 button{flex:1;height:42px;border-radius:11px;background:var(--card2);color:var(--txt);font-size:13px}
+  .dh-info{flex:1;min-width:0}
+  .dh-sub{font-size:11px;color:var(--dim);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .dh-ic{width:22px;flex:none;text-align:center;font-size:16px}
+  .dh-empty{text-align:center;color:var(--dim);font-size:13px;line-height:1.8;padding:26px 10px}
+
+  .viewer{position:fixed;inset:0;background:#000;display:none;z-index:60;flex-direction:column}
+  .viewer.on{display:flex}
+  .viewer .vtop{position:absolute;top:0;left:0;right:0;padding:12px;display:flex;align-items:center;gap:10px;background:linear-gradient(rgba(0,0,0,.8),transparent);z-index:2;transition:opacity .2s}
+  .viewer .vtop.hide{opacity:0;pointer-events:none}
+  .viewer .vtitle{flex:1;min-width:0;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .viewer img{position:absolute;inset:0;margin:auto;max-width:100%;max-height:calc(100% - 86px);object-fit:contain}
+  .vbottom{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(transparent,rgba(0,0,0,.86) 28%)}
+  .viewer .vfoot{text-align:center;color:#9AA7B6;font-size:12px;padding:8px 10px 4px}
+  .vactions{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;padding:4px 8px calc(10px + env(safe-area-inset-bottom));white-space:nowrap}
+  .vactions::-webkit-scrollbar{display:none}
+  .vactions button,.vactions a{flex:0 0 auto;border:0;background:rgba(255,255,255,.10);color:#E9F0F8;border-radius:999px;padding:8px 14px;font-size:13px;text-decoration:none}
+  .vactions .danger{color:#FF8A8A}
+  .vactions .primary{color:#7DB7FF}
+  .sheet.preview-sheet{z-index:75}
+
+  /* 文本查看器：txt/md/json 等点一下就在这里当记事本看，不用先下载 */
+  .txtview{position:fixed;inset:0;background:#0E1319;display:none;z-index:65;flex-direction:column}
+  .txtview.on{display:flex}
+  .txtview .tbar{display:flex;align-items:center;gap:8px;padding:10px 12px;background:#151C24;border-bottom:1px solid var(--line);flex:none}
+  .txtview .tname{flex:1;min-width:0;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .txtview pre{flex:1;margin:0;padding:12px 14px 40px;overflow:auto;white-space:pre-wrap;word-break:break-word;color:#D6E2EE;font:12.5px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;-webkit-user-select:text;user-select:text}
+
+  .toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:rgba(40,50,62,.96);color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;z-index:80;opacity:0;transition:opacity .25s;pointer-events:none;max-width:86%;text-align:center}
+  .toast.on{opacity:1}
+
+  .prog{position:fixed;left:12px;right:12px;bottom:78px;background:#1B222B;border-radius:12px;padding:10px 12px;z-index:70;display:none}
+  .prog.on{display:block}
+  .prog .pt{font-size:13px;color:var(--txt);margin-bottom:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .prog .pb{height:6px;border-radius:3px;background:#2A3542;overflow:hidden}
+  .prog .pb i{display:block;height:100%;width:0;background:var(--accent);transition:width .15s}
+
+  /* 密码登录弹层：不用 window.prompt（套壳 WebView 默认直接取消，没法输入） */
+  .login-mask{position:fixed;inset:0;background:rgba(0,0,0,.62);display:none;align-items:center;justify-content:center;z-index:90;padding:24px}
+  .login-mask.on{display:flex}
+  .login-card{width:100%;max-width:360px;background:#161E27;border:1px solid var(--line);border-radius:16px;padding:20px}
+  .login-card .lt{font-size:17px;font-weight:600;margin-bottom:8px}
+  .login-card .ld{font-size:13px;color:var(--dim);line-height:1.6;margin-bottom:14px}
+  .login-card input{width:100%;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;color:var(--txt);font-size:15px;outline:none}
+  .login-card input:focus{border-color:var(--accent)}
+  .login-card .le{min-height:18px;font-size:12.5px;color:var(--danger);margin:8px 2px 4px;line-height:1.5}
+  .login-card .lb{display:flex;gap:10px;margin-top:8px}
+  .login-card .lb button{flex:1;height:44px;border-radius:11px;background:var(--card2);font-size:15px}
+  .login-card .lb .primary{background:var(--accent);color:#fff;font-weight:600}
+  .login-card .lb button:active{opacity:.85}
+
+  .search button{color:var(--accent);font-size:13px;flex:none;padding:2px 4px}
+
+  .lic-chip{display:none;flex:none;max-width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:1px solid var(--line);background:var(--card2);color:var(--dim);border-radius:999px;padding:5px 9px;font-size:11.5px;line-height:1}
+  .lic-chip.on{display:inline-block}
+  .lic-chip.trial{color:#9fd0ff;border-color:#284966;background:#15283a}
+  .lic-chip.grace{color:#f3d98b;border-color:#5a4520;background:#2b2415}
+  .lic-chip.readonly{color:#ffb4b4;border-color:#5a2b31;background:#331b20}
+  .lic-chip.activated{color:#80e6ad;border-color:#285c3e;background:#173524}
+  .lic-banner{display:none;flex:none;align-items:center;gap:10px;margin:0 12px 8px;padding:9px 11px;border-radius:11px;font-size:12.5px;line-height:1.45;border:1px solid #5a4520;background:#2b2415;color:#f3d98b}
+  .lic-banner.on{display:flex}
+  .lic-banner.readonly{border-color:#5a2b31;background:#331b20;color:#ffb4b4}
+  .lic-banner span{flex:1;min-width:0}
+  .lic-banner button{flex:none;border-radius:8px;padding:6px 10px;background:var(--accent);color:#08131f;font-weight:700;font-size:12px}
+  .license-mask{position:fixed;inset:0;background:rgba(0,0,0,.68);display:none;align-items:center;justify-content:center;z-index:95;padding:22px}
+  .license-mask.on{display:flex}
+  .license-card{width:100%;max-width:390px;max-height:90vh;overflow:auto;background:#161E27;border:1px solid var(--line);border-radius:17px;padding:20px}
+  .license-card .lt{font-size:18px;font-weight:700;margin-bottom:8px}
+  .license-card .ld{font-size:13px;color:var(--dim);line-height:1.65;margin-bottom:14px}
+  .license-mc{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 11px;margin:10px 0 12px}
+  .license-mc code{flex:1;min-width:0;color:#9fd0ff;font-size:13px;word-break:break-all}
+  .license-mc button{flex:none;color:var(--accent);font-size:12px;padding:3px 6px}
+  .license-card textarea{width:100%;min-height:74px;resize:vertical;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:11px;color:var(--txt);font-size:13px;outline:none}
+  .license-card textarea:focus{border-color:var(--accent)}
+  .license-err{min-height:18px;font-size:12.5px;color:#ff9b9b;margin:8px 2px;line-height:1.5}
+  .license-tip{display:none;font-size:12.5px;line-height:1.6;color:#f3d98b;background:#2b2415;border:1px solid #5a4520;border-radius:10px;padding:9px 10px;margin:8px 0}
+  .license-actions{display:flex;gap:9px;margin-top:8px;flex-wrap:wrap}
+  .license-actions button,.license-actions a{flex:1 1 120px;text-align:center;height:43px;line-height:43px;border-radius:11px;background:var(--card2);color:var(--txt);font-size:14px;text-decoration:none}
+  .license-actions .primary{background:var(--accent);color:#08131f;font-weight:700}
+  .license-actions .buy{background:#173524;color:#80e6ad;border:1px solid #285c3e}
+
+  .tool-actions{display:flex;gap:8px;margin:4px 0 12px;flex-wrap:wrap}
+  .tool-actions button{background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:13px;color:var(--txt)}
+  .trash-orig{font-size:11px;color:var(--dim);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .row-actions{display:flex;gap:6px;flex:none}
+  .row-actions button{border:1px solid var(--line);background:var(--card2);color:var(--txt);border-radius:9px;padding:6px 9px;font-size:12px}
+  .row-actions button.danger{color:#FF9B9B;border-color:#54303a}
+  .share-form{padding:14px 20px calc(18px + env(safe-area-inset-bottom))}
+  .share-form label{display:block;font-size:12.5px;color:var(--dim);margin:12px 0 6px}
+  .share-form input,.share-form select,.share-form textarea{width:100%;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:11px;color:var(--txt);font-size:14px;outline:none}
+  .share-form textarea{min-height:54px;resize:vertical}
+  .share-form .checkline{display:flex;align-items:center;gap:8px;color:var(--txt);font-size:14px;margin:14px 0}
+  .share-form .checkline input{width:auto}
+  .share-form .primary{width:100%;height:46px;border-radius:12px;background:var(--accent);color:#fff;font-weight:600;font-size:15px;margin-top:16px}
+  .share-url{width:100%;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:11px;color:#9fd0ff;font-size:13px;word-break:break-all;margin:10px 0}
+  .share-item{padding:13px 20px;border-bottom:1px solid #202A35}
+  .share-item .nm{font-size:14px;word-break:break-all}
+  .share-item .sub{font-size:12px;color:var(--dim);margin:4px 0 8px;line-height:1.6}
+  .share-item .btns{display:flex;gap:7px;flex-wrap:wrap}
+  .share-item .btns button{border:1px solid var(--line);background:var(--card2);border-radius:9px;padding:6px 10px;font-size:12px}
+  .share-item .btns .danger{color:#FF9B9B;border-color:#54303a}
+  .badge-ok{color:#7fe0b0}.badge-off{color:#FF9B9B}.badge-warn{color:#F3D98B}
+</style>
+</head>
+<body>
+
+<div class="top">
+  <div class="bar">
+    <button class="icon-btn" id="btnUp" title="上一级">‹</button>
+    <div class="path" id="path">连接中…</div>
+    <button class="lic-chip" id="licenseChip" type="button" title="查看授权状态"></button>
+    <button class="icon-btn" id="btnRefresh" title="刷新当前目录">↻</button>
+    <button class="icon-btn" id="btnView" title="切换显示">▦</button>
+    <button class="icon-btn" id="btnMore" title="更多">⋯</button>
+  </div>
+  <div class="chips" id="chips"></div>
+  <div class="search" id="searchBox">
+    <input id="searchInput" placeholder="搜索当前共享的文件名…" autocomplete="off">
+    <button id="searchClear" type="button">取消</button>
+  </div>
+</div>
+
+<div class="lic-banner" id="licenseBanner">
+  <span id="licenseBannerText"></span>
+  <button type="button" id="licenseBannerBtn">激活</button>
+</div>
+
+<main id="main">
+  <div class="empty" id="empty">正在读取…</div>
+</main>
+
+<div class="dock" id="dock">
+  <button class="primary" id="btnUpload">＋ 上传</button>
+  <button id="btnMkdir">新建文件夹</button>
+  <button id="btnSelect">选择</button>
+</div>
+
+<div class="dock selbar" id="selbar" style="display:none">
+  <button id="btnAll" class="ghost">全选</button>
+  <button id="btnZip" class="primary">下载</button>
+  <button id="btnPack" class="ghost">压缩</button>
+  <button id="btnUnpack" class="ghost" style="display:none">解压</button>
+  <button id="btnOrganize" class="ghost">整理</button>
+  <button id="btnRename" class="ghost">改名</button>
+  <button id="btnShare" class="ghost">分享</button>
+  <button id="btnDel" class="danger">删除</button>
+  <button id="btnCancel" class="ghost">取消</button>
+</div>
+
+<div class="sheet" id="sheet"><div class="panel" id="panel"></div></div>
+
+<div class="viewer" id="viewer">
+  <div class="vtop" id="vtop">
+    <button class="icon-btn" id="vClose">✕</button>
+    <div class="vtitle" id="vTitle"></div>
+  </div>
+  <img id="vImg" alt="">
+  <div class="vbottom">
+    <div class="vfoot" id="vFoot"></div>
+    <div class="vactions" id="vActionsBar">
+      <button type="button" data-act="share">分享</button>
+      <button type="button" data-act="copy">复制</button>
+      <button type="button" data-act="move">移动</button>
+      <button type="button" data-act="rename">改名</button>
+      <button type="button" class="danger" data-act="delete">删除</button>
+      <button type="button" data-act="album">存相册</button>
+      <a class="primary" id="vSave" data-act="save">保存</a>
+    </div>
+  </div>
+</div>
+
+<div class="txtview" id="txtview">
+  <div class="tbar">
+    <button class="icon-btn" id="tClose">✕</button>
+    <div class="tname" id="tName"></div>
+    <button class="icon-btn" id="tActions" style="width:auto;padding:0 10px;font-size:12px">操作</button>
+    <button class="icon-btn" id="tSave" style="width:auto;padding:0 10px;font-size:12px">存到手机</button>
+  </div>
+  <pre id="tBody"></pre>
+</div>
+
+<div class="toast" id="toast"></div>
+<div class="prog" id="prog"><div class="pt" id="pt"></div><div class="pb"><i id="pb"></i></div></div>
+
+<div class="login-mask" id="loginMask">
+  <div class="login-card">
+    <div class="lt" id="loginTitle">需要访问密码</div>
+    <div class="ld" id="loginDesc">电脑端改过密码，或保存的登录已失效。输入当前密码后会自动重试。</div>
+    <input id="loginPwd" type="password" placeholder="访问密码（没设密码请留空）" autocomplete="current-password">
+    <div class="le" id="loginErr"></div>
+    <div class="lb">
+      <button id="loginCancel">取消</button>
+      <button class="primary" id="loginOk">连接</button>
+    </div>
+  </div>
+</div>
+
+<div class="license-mask" id="licenseMask">
+  <div class="license-card">
+    <div class="lt">激活 FShare 工具箱</div>
+    <div class="ld" id="licenseDesc">试用和宽限期结束后仍可浏览、下载文件；激活后恢复上传、删除、分享、收集和设置等全部功能。</div>
+    <div class="license-tip" id="licenseTip">微信内可能拦截购买域名。点“购买激活码”会先复制链接，请退出微信，用手机自带浏览器粘贴打开。</div>
+    <div class="license-mc">
+      <code id="licenseMachineCode">读取机器码…</code>
+      <button type="button" id="licenseCopyMc">复制</button>
+    </div>
+    <textarea id="licenseCode" placeholder="粘贴激活码 / 卡密"></textarea>
+    <div class="license-err" id="licenseErr"></div>
+    <div class="license-actions">
+      <a class="buy" id="licenseBuy" target="_blank" rel="noopener">购买激活码</a>
+      <button type="button" id="licenseRefresh">刷新状态</button>
+      <button type="button" class="primary" id="licenseActivate">立即激活</button>
+      <button type="button" id="licenseClose">继续浏览</button>
+    </div>
+  </div>
+</div>
+
+<input type="file" id="pickImage" accept="image/*" multiple hidden>
+<input type="file" id="pickVideo" accept="video/*" multiple hidden>
+<input type="file" id="pickAny" multiple hidden>
+
+<script>
+(function(){
+  'use strict';
+
+  var S = {
+    shares: [], si: 0, rel: '', entries: [], mode: localStorage.getItem('fs_mode') || 'list',
+    selMode: false, sel: new Set(), token: localStorage.getItem('fs_token') || '',
+    canUpload: true, canDelete: true, trashEnabled: true, view: 'files',
+    searchTimer: null, trash: [], name: '', license: null
+  };
+
+  var $ = function(id){ return document.getElementById(id); };
+  var main = $('main'), emptyEl = $('empty'), chipsEl = $('chips'), pathEl = $('path');
+
+  // ---------------------------------------------------------------- 基础请求
+  function withToken(url){
+    if(!S.token) return url;
+    return url + (url.indexOf('?') >= 0 ? '&' : '?') + 'k=' + encodeURIComponent(S.token);
+  }
+
+  // 多个请求同时 401 时共用同一个登录框，避免弹一堆；密码错误不关框，可直接重试
+  var loginWaiters = null;
+  function openLogin(){
+    if(loginWaiters) return loginWaiters.promise;
+    var resolve, reject;
+    var promise = new Promise(function(res, rej){ resolve = res; reject = rej; });
+    loginWaiters = {resolve:resolve, reject:reject};
+    $('loginErr').textContent = '';
+    $('loginPwd').value = '';
+    $('loginMask').classList.add('on');
+    setTimeout(function(){ try{ $('loginPwd').focus(); }catch(e){} }, 60);
+    return promise;
+  }
+  function finishLoginOk(){
+    $('loginMask').classList.remove('on');
+    var w = loginWaiters; loginWaiters = null;
+    if(w) w.resolve(true);
+  }
+  function cancelLogin(){
+    $('loginMask').classList.remove('on');
+    var w = loginWaiters; loginWaiters = null;
+    if(w) w.reject(new Error('已取消输入密码'));
+  }
+  function submitLogin(){
+    var pwd = $('loginPwd').value;
+    var err = $('loginErr');
+    err.style.color = 'var(--dim)';
+    err.textContent = '正在验证…';
+    login(pwd).then(function(){
+      finishLoginOk();
+    }).catch(function(e){
+      err.style.color = 'var(--danger)';
+      err.textContent = (e && e.message) || '密码不对，请重试';
+    });
+  }
+  function askPassword(){ return openLogin(); }
+
+  $('loginOk').addEventListener('click', submitLogin);
+  $('loginCancel').addEventListener('click', cancelLogin);
+  $('loginPwd').addEventListener('keydown', function(e){
+    if(e.key === 'Enter'){ e.preventDefault(); submitLogin(); }
+  });
+
+  function login(pwd){
+    return fetch('/api/login', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({password: pwd})
+    }).then(function(r){ return r.json().then(function(j){ return {ok:r.ok, j:j}; }); })
+      .then(function(res){
+        if(!res.ok) throw new Error(res.j.error || '密码不对');
+        S.token = res.j.token || '';
+        localStorage.setItem('fs_token', S.token);
+        return true;
+      });
+  }
+
+  function api(path, opt){
+    opt = opt || {};
+    var headers = opt.headers || {};
+    if(S.token) headers['X-Fshare-Token'] = S.token;
+    if(opt.body) headers['Content-Type'] = 'application/json';
+    return fetch(path, { method: opt.method || 'GET', headers: headers, body: opt.body })
+      .then(function(r){
+        return r.text().then(function(t){
+          var j = null;
+          try{ j = JSON.parse(t); }catch(e){}
+          if(r.status === 401 && !opt._retried){
+            return askPassword().then(function(){
+              opt._retried = true;
+              return api(path, opt);
+            });
+          }
+          if(r.status === 403 && j && j.code === 'license_readonly'){
+            openLicense(j.license);
+          }
+          if(!r.ok){
+            var err = new Error((j && j.error) || ('HTTP ' + r.status));
+            err.status = r.status;
+            err.code = j && j.code;
+            err.license = j && j.license;
+            throw err;
+          }
+          return j || {};
+        });
+      });
+  }
+
+  // ---------------------------------------------------------------- 工具
+  function toast(msg, ms){
+    var t = $('toast');
+    t.textContent = msg;
+    t.classList.add('on');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(function(){ t.classList.remove('on'); }, ms || 1800);
+  }
+  function toastLong(msg){ toast(msg, 5200); }
+
+  // ---------------------------------------------------------------- 授权
+  function licenseReadonly(){
+    return !!(S.license && S.license.readonly);
+  }
+
+  function renderLicenseBanner(){
+    var bar = $('licenseBanner'), txt = $('licenseBannerText');
+    var chip = $('licenseChip');
+    var lic = S.license;
+
+    if(chip){
+      chip.className = 'lic-chip';
+      chip.textContent = '';
+      if(lic){
+        var chipText = '授权';
+        if(lic.mode === 'activated') chipText = '已激活';
+        else if(lic.mode === 'trial') chipText = '试用' + (lic.trial_left ? lic.trial_left + '天' : '中');
+        else if(lic.mode === 'grace') chipText = '宽限' + (lic.grace_left ? lic.grace_left + '天' : '中');
+        else if(lic.mode === 'readonly') chipText = '只读·激活';
+        else if(lic.available === false) chipText = '授权异常';
+        chip.textContent = chipText;
+        chip.classList.add('on', lic.mode || 'trial');
+      }
+    }
+
+    if(!bar || !txt) return;
+    if(!lic || (lic.mode !== 'grace' && lic.mode !== 'readonly')){
+      bar.classList.remove('on', 'readonly');
+      return;
+    }
+    txt.textContent = lic.message || '';
+    bar.classList.toggle('readonly', lic.mode === 'readonly');
+    $('licenseBannerBtn').textContent = lic.mode === 'readonly' ? '激活' : '查看';
+    bar.classList.add('on');
+  }
+
+  function isWeChatBrowser(){
+    return /MicroMessenger/i.test(navigator.userAgent || '');
+  }
+
+  function copyTextCompat(text, okMsg){
+    function ok(){ toast(okMsg || '已复制'); }
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(ok).catch(function(){ fallbackCopy(text, okMsg); });
+    }else{
+      fallbackCopy(text, okMsg);
+    }
+  }
+
+  function openLicense(snap){
+    if(snap) S.license = snap;
+    renderLicenseBanner();
+    var lic = S.license || {};
+    $('licenseDesc').textContent = lic.message ||
+      '试用和宽限期结束后仍可浏览、下载文件；激活后恢复全部管理功能。';
+    $('licenseTip').style.display = isWeChatBrowser() ? 'block' : 'none';
+    $('licenseMachineCode').textContent = lic.machine_code || '未获取到机器码';
+    $('licenseBuy').href = lic.purchase_url || '#';
+    $('licenseErr').textContent = lic.notice || '';
+    $('licenseCode').value = '';
+    $('licenseMask').classList.add('on');
+  }
+
+  function closeLicense(){ $('licenseMask').classList.remove('on'); }
+
+  function copyLicenseMc(){
+    var text = ($('licenseMachineCode').textContent || '').trim();
+    copyTextCompat(text, '机器码已复制');
+  }
+
+  function fallbackCopy(text, okMsg){
+    try{
+      var ta = document.createElement('textarea');
+      ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      document.execCommand('copy'); ta.remove(); toast(okMsg || '已复制');
+    }catch(e){ toast('请长按文本复制'); }
+  }
+
+  function activateLicense(){
+    var code = $('licenseCode').value.trim();
+    var err = $('licenseErr'), btn = $('licenseActivate');
+    if(!code){ err.textContent = '请先粘贴激活码或卡密'; return; }
+    btn.disabled = true; btn.textContent = '验证中…'; err.textContent = '';
+    api('/api/license/activate', {method:'POST', body: JSON.stringify({code:code})})
+      .then(function(j){
+        S.license = j.license || null;
+        renderLicenseBanner(); syncDock();
+        closeLicense();
+        toastLong(j.message || '激活成功');
+        if(S.view !== 'trash') load(S.rel);
+      })
+      .catch(function(e){
+        if(e.license) S.license = e.license;
+        renderLicenseBanner();
+        err.textContent = e.message || '激活失败';
+      })
+      .finally(function(){ btn.disabled = false; btn.textContent = '立即激活'; });
+  }
+
+  $('licenseBannerBtn').onclick = function(){ openLicense(); };
+  $('licenseChip').onclick = function(){ openLicense(); };
+  $('licenseClose').onclick = closeLicense;
+  $('licenseCopyMc').onclick = copyLicenseMc;
+  $('licenseBuy').addEventListener('click', function(e){
+    if(!isWeChatBrowser()) return;
+    e.preventDefault();
+    var url = this.href;
+    copyTextCompat(url, '购买链接已复制');
+    $('licenseTip').style.display = 'block';
+    $('licenseErr').textContent = '请退出微信，用手机自带浏览器粘贴链接打开；不要在微信内置浏览器中直接访问购买页。';
+  });
+  $('licenseActivate').onclick = activateLicense;
+  $('licenseRefresh').onclick = function(){
+    var btn = this; btn.disabled = true; btn.textContent = '刷新中…';
+    api('/api/license/status?refresh=1').then(function(j){
+      S.license = j.license || null;
+      renderLicenseBanner(); syncDock();
+      $('licenseDesc').textContent = S.license.message || '';
+      $('licenseErr').textContent = S.license.notice || '状态已刷新';
+    }).catch(function(e){
+      $('licenseErr').textContent = e.message || '刷新失败';
+    }).finally(function(){ btn.disabled = false; btn.textContent = '刷新状态'; });
+  };
+
+  // 浏览器拿不到真实保存目录，只能按系统提示默认下载位置；要自选目录需原生 App。
+  function downloadDirTip(){
+    var ua = navigator.userAgent || '';
+    if(/MicroMessenger/i.test(ua))
+      return '微信内可能拦截下载：请点右上角 ··· 用系统浏览器打开后再下载。';
+    if(/iPhone|iPad|iPod/i.test(ua))
+      return '已开始下载。iPhone 打开「文件」App →「浏览」→「下载项」查看；图片想进相册请在大图长按保存。';
+    if(/Android/i.test(ua))
+      return '已发起下载，可看通知栏进度；完成后点浏览器的“点击查看”，或到「文件管理 → Download（下载）」目录找文件。';
+    return '已开始下载，文件在浏览器默认下载目录。';
+  }
+
+  // ------------------------------------------------ 本机下载记录
+  // 只能记录“本网页发起过的下载”，读不到浏览器真实下载列表/完成状态/保存路径。
+  var DL_HIST_KEY = 'fs_dl_hist_v1', DL_HIST_MAX = 100;
+  function dlHistAll(){
+    try{ var v = JSON.parse(localStorage.getItem(DL_HIST_KEY)); return Array.isArray(v) ? v : []; }
+    catch(e){ return []; }
+  }
+  function dlHistSave(list){
+    try{ localStorage.setItem(DL_HIST_KEY, JSON.stringify(list.slice(0, DL_HIST_MAX))); }catch(e){}
+  }
+  function dlHistUpsert(rec){
+    var list = dlHistAll().filter(function(r){ return r.k !== rec.k; });
+    list.unshift(rec);
+    dlHistSave(list);
+  }
+  function dlShareName(){ return (S.shares[S.si] && S.shares[S.si].name) || ''; }
+  function recordFile(e, mode){
+    try{
+      var key = 'f:' + S.si + ':' + e.rel;
+      dlHistUpsert({
+        k: key, type: 'file', t: Math.floor(Date.now() / 1000),
+        si: S.si, share: dlShareName(), name: e.name || '未命名', rel: e.rel,
+        size: (typeof e.size === 'number' ? e.size : null), mode: mode || '下载'
+      });
+    }catch(err){}
+  }
+  function recordZip(picked){
+    try{
+      var paths = picked.map(function(e){ return e.rel; });
+      dlHistUpsert({
+        k: 'z:' + S.si + ':' + paths.join('\n'), type: 'zip', t: Math.floor(Date.now() / 1000),
+        si: S.si, share: dlShareName(), name: '打包 ZIP（' + picked.length + ' 项）',
+        paths: paths, mode: 'ZIP'
+      });
+    }catch(err){}
+  }
+  function redownloadHist(r){
+    if(!r) return;
+    if(r.type === 'zip'){
+      var paths = (r.paths || []).join('\n');
+      location.href = withToken('/api/zip?share=' + r.si + '&paths=' + encodeURIComponent(paths));
+    }else{
+      var a = document.createElement('a');
+      a.href = withToken('/file?share=' + r.si + '&path=' + encodeURIComponent(r.rel) + '&dl=1');
+      if(r.name) a.setAttribute('download', r.name);
+      a.style.display = 'none';
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(function(){ a.remove(); }, 4000);
+    }
+    r.t = Math.floor(Date.now() / 1000);
+    dlHistUpsert(r);
+    toastLong(downloadDirTip());
+  }
+  function openDlHist(){
+    var list = dlHistAll();
+    var panel = $('panel');
+    panel.innerHTML = '';
+    var box = document.createElement('div'); box.className = 'dq';
+
+    var h = document.createElement('div'); h.className = 'dq-h'; h.textContent = '下载记录';
+    box.appendChild(h);
+    var hint = document.createElement('div'); hint.className = 'dq-hint';
+    hint.textContent = '只记录本浏览器在当前网址发起的下载（最多 ' + DL_HIST_MAX +
+      ' 条，按最近时间排序），不代表系统已保存成功。实际文件在浏览器「菜单 → 下载内容」或手机「文件管理 → Download」；微信内置浏览器与系统浏览器记录不互通。';
+    box.appendChild(hint);
+
+    if(!list.length){
+      var empty = document.createElement('div'); empty.className = 'dh-empty';
+      empty.textContent = '还没有下载记录。\n在文件列表点下载后会出现在这里，可随时重新下载。';
+      empty.style.whiteSpace = 'pre-line';
+      box.appendChild(empty);
+    }else{
+      var lst = document.createElement('div'); lst.className = 'dq-list';
+      list.forEach(function(r){
+        var row = document.createElement('div'); row.className = 'dq-li';
+        var ic = document.createElement('span'); ic.className = 'dh-ic';
+        ic.textContent = r.type === 'zip' ? '🗜' : '📄';
+        var info = document.createElement('div'); info.className = 'dh-info';
+        var nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = r.name;
+        var sub = document.createElement('div'); sub.className = 'dh-sub';
+        var parts = [fmtTime(r.t), r.mode || '下载'];
+        if(r.share) parts.push(r.share);
+        if(typeof r.size === 'number') parts.push(fmtSize(r.size));
+        sub.textContent = parts.join(' · ');
+        info.appendChild(nm); info.appendChild(sub);
+        var btn = document.createElement('button'); btn.type = 'button'; btn.textContent = '重下';
+        btn.onclick = function(){ redownloadHist(r); };
+        row.appendChild(ic); row.appendChild(info); row.appendChild(btn);
+        lst.appendChild(row);
+      });
+      box.appendChild(lst);
+    }
+
+    var close = document.createElement('button'); close.className = 'dq-main'; close.type = 'button';
+    close.textContent = '关闭';
+    close.onclick = function(){ closeSheet(); };
+    box.appendChild(close);
+
+    if(list.length){
+      var row2 = document.createElement('div'); row2.className = 'dq-row2';
+      var clear = document.createElement('button'); clear.type = 'button'; clear.textContent = '清空记录';
+      clear.onclick = function(){
+        if(confirm('清空本机下载记录？\n不会删除已经下载到手机/电脑的文件。')){
+          dlHistSave([]); openDlHist();
+        }
+      };
+      row2.appendChild(clear);
+      box.appendChild(row2);
+    }
+
+    panel.appendChild(box);
+    $('sheet').classList.add('on');
+  }
+
+  function triggerDownload(e, mode){
+    var a = document.createElement('a');
+    a.href = fileUrl(e, true);
+    if(e.name) a.setAttribute('download', e.name);
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function(){ a.remove(); }, 4000);
+    recordFile(e, mode);
+  }
+
+  function showProg(text, pct){
+    $('prog').classList.add('on');
+    $('pt').textContent = text;
+    $('pb').style.width = pct + '%';
+  }
+  function hideProg(){ $('prog').classList.remove('on'); }
+
+  function fmtSize(n){
+    if(n < 1024) return n + ' B';
+    if(n < 1048576) return Math.round(n / 1024) + ' KB';
+    if(n < 1073741824) return (n / 1048576).toFixed(1) + ' MB';
+    return (n / 1073741824).toFixed(2) + ' GB';
+  }
+  function fmtTime(ts){
+    if(!ts) return '';
+    var d = new Date(ts * 1000), p = function(x){ return (x < 10 ? '0' : '') + x; };
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+  function iconOf(e){
+    if(e.dir) return '📁';
+    if(e.kind === 'image') return '🖼';
+    if(e.kind === 'video') return '🎬';
+    if(e.kind === 'audio') return '🎵';
+    if(e.kind === 'text') return '📝';
+    if(e.kind === 'doc') return '📄';
+    if(e.kind === 'archive') return '🗜';
+    if(e.kind === 'code') return '📜';
+    return '📦';
+  }
+  function fileUrl(e, download){
+    var u = '/file?share=' + S.si + '&path=' + encodeURIComponent(e.rel) + (download ? '&dl=1' : '');
+    return withToken(u);
+  }
+  function thumbUrl(e){
+    return withToken('/api/thumb?share=' + S.si + '&path=' + encodeURIComponent(e.rel));
+  }
+  function trashThumbUrl(id){
+    return withToken('/api/trash/thumb?share=' + S.si + '&id=' + encodeURIComponent(id));
+  }
+
+  // ---------------------------------------------------------------- 顶部
+  function renderChips(){
+    chipsEl.innerHTML = '';
+    S.shares.forEach(function(s, i){
+      var b = document.createElement('button');
+      b.className = 'chip' + (i === S.si ? ' on' : '');
+      b.textContent = s.name;
+      b.onclick = function(){
+        if(i === S.si) return;
+        S.si = i;
+        renderChips();
+        load(localStorage.getItem('fs_last_' + i) || '');
+      };
+      chipsEl.appendChild(b);
+    });
+  }
+
+  function renderPath(){
+    var s = S.shares[S.si] || {};
+    var base = s.name || '共享';
+    var parts = S.rel ? S.rel.split('/') : [];
+    var p1 = document.createElement('div');
+    p1.className = 'p1';
+    // 一级一级都能点：点「桌面」回共享根，点中间某级直接跳到那一层
+    function addCrumb(text, target, isLast){
+      var sp = document.createElement('span');
+      sp.textContent = text;
+      if(isLast){
+        sp.className = 'cur';
+      }else{
+        sp.className = 'cp';
+        sp.onclick = function(){ load(target); };
+      }
+      p1.appendChild(sp);
+    }
+    function addSep(){
+      var sp = document.createElement('span');
+      sp.className = 'sep';
+      sp.textContent = ' / ';
+      p1.appendChild(sp);
+    }
+    addCrumb(base, '', parts.length === 0);
+    var acc = '';
+    parts.forEach(function(name, i){
+      addSep();
+      acc = acc ? acc + '/' + name : name;
+      addCrumb(name, acc, i === parts.length - 1);
+    });
+    // 第二行直接写出这一层在电脑上的真实路径，方便对着电脑找
+    var p2 = (s.path || '') + (S.rel ? '\\' + S.rel.split('/').join('\\') : '');
+    pathEl.innerHTML = '';
+    pathEl.appendChild(p1);
+    var d2 = document.createElement('div');
+    d2.className = 'p2';
+    d2.textContent = p2;
+    pathEl.appendChild(d2);
+  }
+
+  function esc(s){
+    return String(s).replace(/[&<>"]/g, function(c){
+      return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c];
+    });
+  }
+
+  // ---------------------------------------------------------------- 列表
+  function load(rel){
+    S.rel = rel || '';
+    return api('/api/list?share=' + S.si + '&path=' + encodeURIComponent(S.rel))
+      .then(function(j){
+        S.entries = j.entries || [];
+        S.view = 'files';
+        var si = $('searchInput');
+        if(si && si.value) si.value = '';
+        localStorage.setItem('fs_last_' + S.si, S.rel);
+        // 换目录时才清空选择
+        exitSelect(false);
+        // 地址栏记住位置：手机刷新 / 加到桌面后仍回到同一目录
+        try{ history.replaceState(null, '', '#' + S.si + '/' + encodeURIComponent(S.rel)); }catch(e){}
+        renderPath();
+        render();
+        return true;
+      })
+      .catch(function(err){
+        emptyEl.style.display = 'block';
+        emptyEl.textContent = '读取失败：' + err.message + '\n下拉或点刷新重试';
+        toast('读取失败：' + err.message);
+        return false;
+      });
+  }
+
+  // 刷新：重新读当前目录，并明确回一句「已刷新 · N 项」，不会点了没反应
+  function refreshNow(){
+    if(!S.shares.length){ toast('还没连接电脑'); return; }
+    var rb = $('btnRefresh');
+    rb.textContent = '…';
+    load(S.rel).then(function(ok){
+      rb.textContent = '↻';
+      if(ok) toast('已刷新 · ' + (S.entries || []).length + ' 项');
+    });
+  }
+
+  function render(){
+    // 注意：这里绝对不能清空多选状态，否则一选就被重置
+    syncDock();
+    nodes = {};
+    main.innerHTML = '';
+    if(S.view === 'trash'){ renderTrash(); return; }
+    if(!S.entries.length){
+      var d = document.createElement('div');
+      d.className = 'empty';
+      d.textContent = S.view === 'search' ? '没有找到匹配的文件或文件夹' : '这个目录是空的';
+      main.appendChild(d);
+      return;
+    }
+    if(S.mode === 'grid') renderGrid(); else renderList();
+  }
+
+  function renderList(){
+    var wrap = document.createElement('div');
+    wrap.className = 'list';
+    S.entries.forEach(function(e){ wrap.appendChild(rowOf(e)); });
+    main.appendChild(wrap);
+  }
+
+  function rowOf(e){
+    var row = document.createElement('div');
+    row.className = 'row' + (S.sel.has(e.rel) ? ' sel' : '');
+
+    if(e.kind === 'image'){
+      var img = document.createElement('img');
+      img.className = 'thumb';
+      img.decoding = 'async';
+      img.src = thumbUrl(e);
+      img.onerror = function(){
+        var d = icoEl(e);
+        if(img.parentNode) img.parentNode.replaceChild(d, img);
+      };
+      row.appendChild(img);
+    }else{
+      row.appendChild(icoEl(e));
+    }
+
+    var meta = document.createElement('div');
+    meta.className = 'meta';
+    var nm = document.createElement('div');
+    nm.className = 'name';
+    nm.textContent = e.name;
+    var sb = document.createElement('div');
+    sb.className = 'sub';
+    sb.textContent = e.dir ? '文件夹' : (fmtSize(e.size) + (e.mtime ? ' · ' + fmtTime(e.mtime) : ''));
+    meta.appendChild(nm); meta.appendChild(sb);
+    row.appendChild(meta);
+
+    var ck = document.createElement('div');
+    ck.className = 'check' + (S.sel.has(e.rel) ? ' on' : '');
+    ck.textContent = S.sel.has(e.rel) ? '✓' : '';
+    ck.onclick = function(ev){ ev.stopPropagation(); toggleSel(e.rel); };
+    row.appendChild(ck);
+    nodes[e.rel] = { box: row, check: ck };
+
+    bindItem(row, e);
+    return row;
+  }
+
+  function icoEl(e){
+    var d = document.createElement('div');
+    d.className = 'ico';
+    d.textContent = iconOf(e);
+    return d;
+  }
+
+  function renderGrid(){
+    var wrap = document.createElement('div');
+    wrap.className = 'grid';
+    S.entries.forEach(function(e){
+      var cell = document.createElement('div');
+      cell.className = 'cell' + (S.sel.has(e.rel) ? ' sel' : '');
+      if(e.kind === 'image'){
+        var img = document.createElement('img');
+        img.decoding = 'async';
+        img.src = thumbUrl(e);
+        img.onerror = function(){
+          var big = document.createElement('div');
+          big.className = 'big';
+          big.textContent = iconOf(e);
+          if(img.parentNode) img.parentNode.replaceChild(big, img);
+        };
+        cell.appendChild(img);
+      }else{
+        var big = document.createElement('div');
+        big.className = 'big';
+        big.textContent = iconOf(e);
+        cell.appendChild(big);
+      }
+      var cap = document.createElement('div');
+      cap.className = 'cap';
+      cap.textContent = e.name;
+      cell.appendChild(cap);
+      var ck = document.createElement('div');
+      ck.className = 'check' + (S.sel.has(e.rel) ? ' on' : '');
+      ck.textContent = S.sel.has(e.rel) ? '✓' : '';
+      ck.addEventListener('click', function(ev){ ev.stopPropagation(); toggleSel(e.rel); });
+      cell.appendChild(ck);
+      nodes[e.rel] = { box: cell, check: ck };
+      bindItem(cell, e);
+      wrap.appendChild(cell);
+    });
+    main.appendChild(wrap);
+  }
+
+  var pressTimer = null, longPressed = false;
+
+  function bindItem(el, e){
+    el.addEventListener('click', function(){
+      if(longPressed){ longPressed = false; return; }
+      if(S.selMode) toggleSel(e.rel); else openEntry(e);
+    });
+    var sx = 0, sy = 0;
+    el.addEventListener('touchstart', function(ev){
+      longPressed = false;
+      sx = ev.touches[0].clientX; sy = ev.touches[0].clientY;
+      clearTimeout(pressTimer);
+      pressTimer = setTimeout(function(){
+        longPressed = true;
+        if(!S.selMode) enterSelect(e.rel);
+        else toggleSel(e.rel);
+      }, 500);
+    }, {passive:true});
+    el.addEventListener('touchend', function(){ clearTimeout(pressTimer); }, {passive:true});
+    el.addEventListener('touchmove', function(ev){
+      // 手指轻微抖动不算滑动，只有真的移动超过 14px 才取消长按
+      var dx = ev.touches[0].clientX - sx, dy = ev.touches[0].clientY - sy;
+      if(Math.abs(dx) > 14 || Math.abs(dy) > 14) clearTimeout(pressTimer);
+    }, {passive:true});
+    el.addEventListener('contextmenu', function(ev){ ev.preventDefault(); if(!S.selMode) enterSelect(e.rel); });
+  }
+
+  function openEntry(e){
+    if(e.dir){ load(e.rel); return; }
+    if(e.kind === 'image'){ openViewer(e); return; }
+    // 文本类：先在这里当记事本看，想存再存
+    if(e.kind === 'text'){ openText(e); return; }
+    // 其它可预览类型交给浏览器内联打开；只有勾选后点“下载”才强制保存。
+    // 浏览器确实无法识别的类型仍可能自行下载，这是系统能力限制，不是多选下载。
+    location.href = fileUrl(e, false);
+  }
+
+  // ---------------------------------------------------------------- 文本查看
+  var TXT_LIMIT = 3 * 1024 * 1024;   // 3 MB 以内直接在线看，再大就下载
+  var curText = null;
+
+  function openText(e){
+    curText = e;
+    $('tName').textContent = e.name;
+    $('tBody').textContent = '正在读取…';
+    $('txtview').classList.add('on');
+    if(e.size > TXT_LIMIT){
+      $('tBody').textContent = '这个文件 ' + fmtSize(e.size) + '，太大不适合在线看。\n点右上「存到手机」下载后，用手机的记事本 / 文件管理打开。';
+      return;
+    }
+    fetch(fileUrl(e, false))
+      .then(function(r){ if(!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
+      .then(function(t){
+        $('tBody').textContent = t.length ? t : '（这个文件是空的）';
+        $('tBody').scrollTop = 0;
+      })
+      .catch(function(err){ $('tBody').textContent = '读取失败：' + err.message; });
+  }
+
+  // ---------------------------------------------------------------- 多选
+  // rel -> {box, check}：选中时只改这一格的样式，不重建列表（否则缩略图会闪）
+  var nodes = {};
+
+  function paintSel(rel){
+    var n = nodes[rel];
+    if(!n) return;
+    var on = S.sel.has(rel);
+    if(n.box) n.box.classList.toggle('sel', on);
+    if(n.check){ n.check.classList.toggle('on', on); n.check.textContent = on ? '✓' : ''; }
+  }
+
+  function enterSelect(rel){
+    S.selMode = true;
+    if(rel) S.sel.add(rel);
+    paintSel(rel);
+    syncDock();
+  }
+  function toggleSel(rel){
+    S.selMode = true;
+    if(S.sel.has(rel)) S.sel.delete(rel); else S.sel.add(rel);
+    paintSel(rel);
+    syncDock();
+  }
+  function exitSelect(rerender){
+    S.selMode = false;
+    S.sel.clear();
+    Object.keys(nodes).forEach(paintSel);
+    syncDock();
+    if(rerender) render();
+  }
+  function syncDock(){
+    if(S.view === 'trash'){
+      $('dock').style.display = 'none';
+      $('selbar').style.display = 'none';
+      return;
+    }
+    $('dock').style.display = S.selMode ? 'none' : 'flex';
+    $('selbar').style.display = S.selMode ? 'flex' : 'none';
+    $('btnDel').style.display = S.canDelete ? '' : 'none';
+    $('btnRename').style.display = S.canDelete ? '' : 'none';
+    $('btnPack').style.display = S.canUpload ? '' : 'none';
+    var selectedArchive = null;
+    if(S.sel.size === 1){
+      var onlyRel = Array.from(S.sel)[0];
+      selectedArchive = (S.entries || []).find(function(e){
+        return e.rel === onlyRel && !e.dir && isArchiveName(e.name);
+      }) || null;
+    }
+    $('btnUnpack').style.display = (S.canUpload && selectedArchive) ? '' : 'none';
+    $('btnUnpack').disabled = false;
+    $('btnShare').style.display = '';
+    $('btnOrganize').style.display = '';
+    $('btnShare').disabled = S.sel.size < 1;
+    $('btnOrganize').disabled = S.sel.size < 1;
+    $('btnRename').disabled = S.sel.size < 1;
+    $('btnPack').disabled = S.sel.size < 1;
+    $('btnShare').textContent = S.sel.size > 1 ? '分享' + S.sel.size + '项' : '分享';
+    $('btnOrganize').textContent = '整理' + (S.sel.size ? '(' + S.sel.size + ')' : '');
+    $('btnRename').textContent = '改名' + (S.sel.size ? '(' + S.sel.size + ')' : '');
+    $('btnZip').textContent = '下载' + (S.sel.size ? '(' + S.sel.size + ')' : '');
+    $('btnAll').textContent = (S.entries.length && S.sel.size >= S.entries.length) ? '取消全选' : '全选';
+
+    if(licenseReadonly()){
+      $('btnUpload').style.display = 'none';
+      $('btnMkdir').style.display = 'none';
+      ['btnPack', 'btnUnpack', 'btnOrganize', 'btnRename', 'btnShare', 'btnDel'].forEach(function(id){
+        $(id).style.display = 'none';
+      });
+    }
+  }
+
+  // ---------------------------------------------------------------- 上传
+  function pick(which){
+    if(licenseReadonly()){ openLicense(); return; }
+    if(!S.canUpload){ toast('电脑端关闭了上传'); return; }
+    var el = which === 'image' ? $('pickImage') : which === 'video' ? $('pickVideo') : $('pickAny');
+    el.value = '';
+    el.click();
+  }
+
+  function uploadFiles(files){
+    if(!files || !files.length) return;
+    var target = S.rel, list = Array.prototype.slice.call(files), ok = 0;
+    var i = 0;
+    function next(){
+      if(i >= list.length){
+        hideProg();
+        toast('已上传 ' + ok + '/' + list.length + ' 个文件');
+        if(target === S.rel) load(S.rel);
+        return;
+      }
+      var f = list[i];
+      showProg('(' + (i + 1) + '/' + list.length + ') ' + f.name + '  0%', 0);
+      var xhr = new XMLHttpRequest();
+      xhr.open('PUT', withToken('/api/upload?share=' + S.si + '&path=' + encodeURIComponent(target) + '&name=' + encodeURIComponent(f.name)));
+      if(S.token) xhr.setRequestHeader('X-Fshare-Token', S.token);
+      xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+      xhr.upload.onprogress = function(ev){
+        if(ev.lengthComputable){
+          var p = Math.min(99, Math.round(ev.loaded * 100 / ev.total));
+          showProg('(' + (i + 1) + '/' + list.length + ') ' + f.name + '  ' + p + '%', p);
+        }
+      };
+      xhr.onload = function(){
+        if(xhr.status >= 200 && xhr.status < 300){
+          ok++; i++; showProg(f.name + ' 完成', 100); setTimeout(next, 120);
+        }else{
+          var msg = 'HTTP ' + xhr.status, ej = null;
+          try{ ej = JSON.parse(xhr.responseText); msg = ej.error || msg; }catch(e){}
+          if(xhr.status === 403 && ej && ej.code === 'license_readonly'){
+            openLicense(ej.license);
+            hideProg();
+            return;
+          }
+          toast(f.name + ' 上传失败：' + msg);
+          i++; setTimeout(next, 120);
+        }
+      };
+      xhr.onerror = function(){ toast(f.name + ' 上传失败：网络中断'); i++; setTimeout(next, 120); };
+      xhr.send(f);
+    }
+    next();
+  }
+
+  // ---------------------------------------------------------------- 下载 / 删除
+  function startZip(picked){
+    var paths = picked.map(function(e){ return e.rel; }).join('\n');
+    recordZip(picked);
+    location.href = withToken('/api/zip?share=' + S.si + '&paths=' + encodeURIComponent(paths));
+    exitSelect(true);
+    toastLong('正在打包 ZIP（含文件夹时需要一些时间），下载完成后在手机下载目录解压。' + downloadDirTip());
+  }
+
+  // 逐个保存向导：移动端浏览器只认用户手势，用定时器连触发会被保存框打断/拦截，
+  // 表现为选 N 个只下了部分。改成一次一个、手动推进，清单可核对、可单独重存。
+  var dq = null;
+  function downloadQueue(files, skippedDirs){
+    if(skippedDirs > 0) toast('文件夹不能逐个下载，已跳过；文件夹请改用 ZIP 打包');
+    exitSelect(true);
+    dq = { files: files, i: 0, st: files.map(function(){ return 0; }) }; // 0待处理 1已发起 2跳过
+    renderDq();
+  }
+  function dqRerender(){ if(dq) renderDq(); }
+  function renderDq(){
+    if(!dq){ closeSheet(); return; }
+    var panel = $('panel');
+    panel.innerHTML = '';
+    var box = document.createElement('div'); box.className = 'dq';
+    var n = dq.files.length, i = dq.i, finished = i >= n;
+    var doneN = dq.st.filter(function(s){ return s === 1; }).length;
+
+    var h = document.createElement('div'); h.className = 'dq-h';
+    h.textContent = finished ? ('已发起 ' + doneN + ' / ' + n + ' 个保存')
+                             : ('逐个保存 ' + (i + 1) + ' / ' + n);
+    box.appendChild(h);
+
+    var hint = document.createElement('div'); hint.className = 'dq-hint';
+    hint.textContent = finished
+      ? '若浏览器还弹着保存确认，请逐个点“立即下载/保存”。完成后可点浏览器的“点击查看”，或到「文件管理 → Download」找文件；没下成的点右侧“重存”。'
+      : '点下面按钮后，在浏览器弹窗选“保存/立即下载”，再回到本页点“下一个”。想只确认一次或包含文件夹，请改用 ZIP。';
+    box.appendChild(hint);
+
+    if(!finished){
+      var cur = dq.files[i];
+      var curBox = document.createElement('div'); curBox.className = 'dq-cur';
+      var ic = document.createElement('div'); ic.className = 'dq-ic'; ic.textContent = iconOf(cur);
+      var meta = document.createElement('div'); meta.style.cssText = 'flex:1;min-width:0';
+      var nm = document.createElement('div'); nm.className = 'dq-nm'; nm.textContent = cur.name;
+      meta.appendChild(nm);
+      if(typeof cur.size === 'number'){
+        var sz = document.createElement('div'); sz.className = 'dq-sz'; sz.textContent = fmtSize(cur.size);
+        meta.appendChild(sz);
+      }
+      curBox.appendChild(ic); curBox.appendChild(meta);
+      box.appendChild(curBox);
+    }
+
+    var list = document.createElement('div'); list.className = 'dq-list';
+    dq.files.forEach(function(f, idx){
+      var row = document.createElement('div');
+      row.className = 'dq-li' + (dq.st[idx] === 1 ? ' done' : dq.st[idx] === 2 ? ' skip' : '')
+        + (!finished && idx === i ? ' cur' : '');
+      var st = document.createElement('span'); st.className = 'st';
+      st.textContent = dq.st[idx] === 1 ? '✓' : dq.st[idx] === 2 ? '−' : String(idx + 1);
+      var name = document.createElement('span'); name.className = 'nm'; name.textContent = f.name;
+      var re = document.createElement('button'); re.type = 'button'; re.textContent = '重存';
+      re.onclick = function(){ triggerDownload(f, '逐个重存'); dq.st[idx] = 1; dqRerender(); };
+      row.appendChild(st); row.appendChild(name); row.appendChild(re);
+      list.appendChild(row);
+    });
+    box.appendChild(list);
+
+    if(!finished){
+      var main = document.createElement('button'); main.className = 'dq-main'; main.type = 'button';
+      main.textContent = '保存第 ' + (i + 1) + ' 个';
+      main.onclick = function(){
+        triggerDownload(dq.files[i], '逐个保存');
+        dq.st[i] = 1;
+        dq.i++;
+        renderDq();
+      };
+      box.appendChild(main);
+
+      var row2 = document.createElement('div'); row2.className = 'dq-row2';
+      var skip = document.createElement('button'); skip.type = 'button'; skip.textContent = '跳过此个';
+      skip.onclick = function(){ dq.st[i] = 2; dq.i++; renderDq(); };
+      var zip = document.createElement('button'); zip.type = 'button'; zip.textContent = '改用 ZIP 一次下载';
+      zip.onclick = function(){ var fs = dq.files; dq = null; closeSheet(); startZip(fs); };
+      row2.appendChild(skip); row2.appendChild(zip);
+      box.appendChild(row2);
+    }else{
+      var ok = document.createElement('button'); ok.className = 'dq-main'; ok.type = 'button';
+      ok.textContent = '完成';
+      ok.onclick = function(){ dq = null; closeSheet(); toastLong(downloadDirTip()); };
+      box.appendChild(ok);
+
+      var row2b = document.createElement('div'); row2b.className = 'dq-row2';
+      var hist = document.createElement('button'); hist.type = 'button'; hist.textContent = '下载记录';
+      hist.onclick = function(){ dq = null; openDlHist(); };
+      var zip2 = document.createElement('button'); zip2.type = 'button'; zip2.textContent = '改用 ZIP 打包';
+      zip2.onclick = function(){ var fs = dq.files; dq = null; closeSheet(); startZip(fs); };
+      row2b.appendChild(hist); row2b.appendChild(zip2);
+      box.appendChild(row2b);
+    }
+
+    panel.appendChild(box);
+    $('sheet').classList.add('on');
+  }
+
+  function zipSelected(){
+    var picked = S.entries.filter(function(e){ return S.sel.has(e.rel); });
+    if(!picked.length){ toast('请先勾选文件或文件夹'); return; }
+    var files = picked.filter(function(e){ return !e.dir; });
+    var dirs = picked.filter(function(e){ return e.dir; });
+
+    // 单项：文件直接下，文件夹走 ZIP
+    if(picked.length === 1){
+      if(files.length === 1){
+        triggerDownload(files[0]);
+        exitSelect(true);
+        toastLong(downloadDirTip());
+      }else{
+        startZip(picked);
+      }
+      return;
+    }
+
+    var items = [{ title: '已选 ' + picked.length + ' 项，选择下载方式' }];
+    items.push({ label: '打包成 ZIP 下载（推荐，含文件夹）', run: function(){ startZip(picked); } });
+    if(files.length >= 2){
+      items.push({ label: '逐个保存（不打包，共 ' + files.length + ' 个）',
+        run: function(){ downloadQueue(files, dirs.length); } });
+    }else if(files.length === 1 && dirs.length === 0){
+      triggerDownload(files[0]); exitSelect(true); toastLong(downloadDirTip()); return;
+    }
+    if(dirs.length){
+      items.push({ title: '含 ' + dirs.length + ' 个文件夹：只能用 ZIP 打包下载' });
+    }
+    if(files.length >= 2){
+      items.push({ title: '逐个保存需在浏览器弹窗里逐个确认；想只点一次请用 ZIP，iPhone 建议直接用 ZIP' });
+    }
+    items.push({ label: '取消', run: function(){} });
+    sheet(items);
+  }
+
+  function closePreviewOverlays(){
+    $('viewer').classList.remove('on');
+    $('txtview').classList.remove('on');
+  }
+
+  function markPreviewSheet(){
+    $('sheet').classList.add('preview-sheet');
+  }
+
+  function deletePaths(rels){
+    rels = (rels || []).filter(Boolean);
+    if(!rels.length) return;
+    var msg = S.trashEnabled
+      ? '删除 ' + rels.length + ' 项？\n将移入回收站，可在「⋯ → 回收站」里还原。'
+      : '删除 ' + rels.length + ' 项？\n当前未开启回收站，删除后不能恢复。';
+    if(!confirm(msg)) return;
+    api('/api/delete', { method:'POST', body: JSON.stringify({share: S.si, paths: rels}) })
+      .then(function(j){
+        var n = (j.deleted && j.deleted.length) || rels.length;
+        toast(j.trashed === false ? ('已永久删除 ' + n + ' 项') : ('已移入回收站 ' + n + ' 项'));
+        closePreviewOverlays();
+        exitSelect(false);
+        load(S.rel);
+      })
+      .catch(function(err){ toast('删除失败：' + err.message); });
+  }
+
+  function deleteSelected(){
+    deletePaths(Array.from(S.sel));
+  }
+
+  function isArchiveName(name){
+    return /\.(zip|tar|tar\.gz|tgz|tar\.bz2|tbz2|tar\.xz|txz|gz|bz2|xz|7z|rar)$/i.test(name || '');
+  }
+
+  function compressSelected(){
+    var rels = Array.from(S.sel);
+    if(!rels.length){ toast('请先选择文件或文件夹'); return; }
+    var first = rels[0].split('/').pop();
+    var defaultName = rels.length === 1
+      ? first.replace(/\.[^.]+$/, '') + '.zip'
+      : ((S.rel ? S.rel.split('/').pop() : 'FShare压缩包') + '.zip');
+    var name = window.prompt('压缩包保存到当前目录，名称：', defaultName);
+    if(name === null) return;
+    name = name.trim();
+    if(!name) return;
+    showProg('正在压缩 ' + rels.length + ' 项…', 0);
+    api('/api/compress', {
+      method: 'POST',
+      body: JSON.stringify({share: S.si, paths: rels, dest: S.rel, name: name})
+    }).then(function(j){
+      hideProg();
+      toast('已生成 ' + j.name + '（' + (j.files || 0) + ' 个文件）');
+      exitSelect(false);
+      load(S.rel);
+    }).catch(function(err){
+      hideProg();
+      toast('压缩失败：' + err.message);
+    });
+  }
+
+  function archiveOutputName(name){
+    var low = String(name || '').toLowerCase();
+    var suffixes = ['.tar.gz', '.tar.bz2', '.tar.xz', '.tgz', '.tbz2', '.txz', '.tar'];
+    for(var i = 0; i < suffixes.length; i++){
+      if(low.endsWith(suffixes[i])) return name.slice(0, name.length - suffixes[i].length) || '解压结果';
+    }
+    var dot = String(name || '').lastIndexOf('.');
+    if(dot > 0) return name.slice(0, dot);
+    return name || '解压结果';
+  }
+
+  function submitExtract(e, dest, folderName){
+    showProg('正在解压 ' + e.name + '…', 0);
+    api('/api/extract', {
+      method: 'POST',
+      body: JSON.stringify({
+        share: S.si,
+        path: e.rel,
+        target_share: dest.share,
+        dest: dest.path || '',
+        name: folderName
+      })
+    }).then(function(j){
+      hideProg();
+      toast('已解压到 ' + j.name + '（' + (j.files || 0) + ' 个文件）');
+      exitSelect(false);
+      var outRel = j.rel || '';
+      var slash = outRel.lastIndexOf('/');
+      var parent = slash >= 0 ? outRel.slice(0, slash) : '';
+      S.si = Number(j.share == null ? dest.share : j.share);
+      renderChips();
+      load(parent);
+    }).catch(function(err){
+      hideProg();
+      toast('解压失败：' + err.message);
+    });
+  }
+
+  function extractEntry(e){
+    if(!e || e.dir || !isArchiveName(e.name)) return;
+    var parentRel = e.rel.indexOf('/') >= 0 ? e.rel.slice(0, e.rel.lastIndexOf('/')) : '';
+    var folderName = window.prompt('解压后的文件夹名称（重名会自动编号）：', archiveOutputName(e.name));
+    if(folderName === null) return;
+    folderName = folderName.trim();
+    if(!folderName){ toast('文件夹名称不能为空'); return; }
+    sheet([
+      { label: '解压到当前文件夹', run: function(){
+          submitExtract(e, {share: S.si, path: parentRel}, folderName);
+      }},
+      { label: '解压到其他文件夹…', run: function(){
+          folderPicker('选择解压位置（可新建文件夹）').then(function(dest){
+            if(dest) submitExtract(e, dest, folderName);
+          });
+      }},
+      { label: '取消', run: function(){} }
+    ]);
+  }
+
+  function extractSelected(){
+    if(S.sel.size !== 1){ toast('请只选择一个压缩包'); return; }
+    var rel = Array.from(S.sel)[0];
+    var e = (S.entries || []).find(function(x){ return x.rel === rel; });
+    if(!e || e.dir || !isArchiveName(e.name)){
+      toast('请选择一个 ZIP/TAR/GZ/7Z/RAR 压缩包');
+      return;
+    }
+    extractEntry(e);
+  }
+
+  function renameEntryDialog(e){
+    if(!e) return;
+    var panel = $('panel');
+    panel.innerHTML =
+      '<div class="share-form">' +
+      '<div class="title" style="padding:0 0 8px">重命名</div>' +
+      '<input id="rnOne" value="' + esc(e.name) + '">' +
+      '<button class="primary" id="rnOneOk">保存</button>' +
+      '<button id="rnOneCancel" style="width:100%;margin-top:8px;padding:11px;border:0;border-radius:10px;background:var(--card2);color:var(--txt)">取消</button>' +
+      '</div>';
+    $('sheet').classList.add('on');
+    var input = $('rnOne');
+    input.focus();
+    var dot = e.name.lastIndexOf('.');
+    if(!e.dir && dot > 0) input.setSelectionRange(0, dot);
+    function submit(){
+      var name = input.value.trim();
+      if(!name){ toast('名称不能为空'); return; }
+      if(name === e.name){ closeSheet(); return; }
+      var btn = $('rnOneOk');
+      btn.disabled = true; btn.textContent = '保存中…';
+      api('/api/rename', {
+        method: 'POST',
+        body: JSON.stringify({share: S.si, path: e.rel, name: name})
+      }).then(function(){
+        closeSheet();
+        closePreviewOverlays();
+        toast('已重命名');
+        load(S.rel);
+      }).catch(function(err){
+        btn.disabled = false; btn.textContent = '保存';
+        toast('重命名失败：' + err.message);
+      });
+    }
+    $('rnOneOk').onclick = submit;
+    $('rnOneCancel').onclick = closeSheet;
+    input.onkeydown = function(ev){ if(ev.key === 'Enter') submit(); };
+  }
+
+  function openEntryActions(e){
+    if(!e) return;
+    var items = [{ title: e.name }];
+    items.push({ label: '创建分享链接', run: function(){ openShareForm(e.rel, e.name); } });
+    items.push({ label: '复制到其他文件夹…', run: function(){ chooseMoveCopy('copy', [e.rel]); } });
+    items.push({ label: '移动到其他文件夹…', run: function(){ chooseMoveCopy('move', [e.rel]); } });
+    if(!e.dir && isArchiveName(e.name)){
+      items.push({ label: '解压文件…', run: function(){ extractEntry(e); } });
+    }
+    if(S.canDelete){
+      items.push({ label: '重命名', run: function(){ renameEntryDialog(e); } });
+      items.push({ label: '删除', run: function(){ deletePaths([e.rel]); } });
+    }
+    if(!e.dir){
+      items.push({ label: '保存 / 下载', run: function(){ triggerDownload(e, '预览页保存'); } });
+    }
+    if(e.dir){
+      items.push({ label: '创建文件收集链接', run: function(){ openCollectForm(e.rel, e.name); } });
+    }
+    items.push({ label: '取消', run: function(){} });
+    sheet(items);
+  }
+
+  // ---------------------------------------------------------------- 移动 / 复制
+  function pickedDirs(rels){
+    return rels.map(function(r){
+      return (S.entries || []).find(function(e){ return e.rel === r; });
+    }).filter(function(e){ return e && e.dir; });
+  }
+
+  function organizeSelected(){
+    var rels = Array.from(S.sel);
+    if(!rels.length){ toast('请先选择文件或文件夹'); return; }
+    var dirs = pickedDirs(rels);
+    var items = [{ title: '已选 ' + rels.length + ' 项' }];
+    items.push({ label: '复制到其他文件夹…', run: function(){ chooseMoveCopy('copy', rels); } });
+    items.push({ label: '移动到其他文件夹…', run: function(){ chooseMoveCopy('move', rels); } });
+    if(rels.length === 1 && dirs.length === 1){
+      items.push({ label: '为此文件夹创建收集链接…', run: function(){
+        openCollectForm(rels[0], dirs[0].name);
+      } });
+    }
+    items.push({ label: '取消', run: function(){} });
+    sheet(items);
+  }
+
+  function folderPicker(title){
+    return new Promise(function(resolve){
+      var st = { si: S.si, path: '' };
+      var panel = $('panel');
+      function crumbHtml(){
+        var parts = st.path.split('/').filter(Boolean);
+        var html = '<a id="fpRoot">' + esc((S.shares[st.si] && S.shares[st.si].name) || '共享根目录') + '</a>';
+        var acc = '';
+        parts.forEach(function(p, i){
+          acc = acc ? acc + '/' + p : p;
+          var cur = acc;
+          html += ' / <a data-p="' + esc(cur) + '">' + esc(p) + '</a>';
+        });
+        return html;
+      }
+      function render(){
+        panel.innerHTML =
+          '<div class="share-form">' +
+          '<div class="title" style="padding:0 0 8px">' + esc(title) + '</div>' +
+          '<select id="fpShare">' + S.shares.map(function(s, i){
+             return '<option value="' + i + '"' + (i === st.si ? ' selected' : '') + '>' + esc(s.name) + '</option>';
+           }).join('') + '</select>' +
+          '<div class="sub" id="fpCrumb" style="padding:8px 0;word-break:break-all"></div>' +
+          '<div id="fpDirs" style="max-height:38vh;overflow:auto;border:1px solid var(--line);border-radius:10px"></div>' +
+          '<button id="fpMkdir" style="width:100%;margin-top:8px;padding:10px;border:0;border-radius:10px;background:var(--card2);color:var(--txt)">＋ 新建文件夹</button>' +
+          '<button class="primary" id="fpOk" style="margin-top:8px">选择当前文件夹</button>' +
+          '<button id="fpCancel" style="width:100%;margin-top:8px;padding:11px;border:0;border-radius:10px;background:var(--card2);color:var(--txt)">取消</button>' +
+          '</div>';
+        $('fpCrumb').innerHTML = crumbHtml();
+        $('fpShare').onchange = function(){ st.si = Number(this.value); st.path = ''; loadDirs(); };
+        $('fpCrumb').querySelector('#fpRoot').onclick = function(){ st.path = ''; loadDirs(); };
+        Array.prototype.forEach.call($('fpCrumb').querySelectorAll('a[data-p]'), function(a){
+          a.onclick = function(){ st.path = a.getAttribute('data-p'); loadDirs(); };
+        });
+        $('fpMkdir').onclick = function(){
+          var name = window.prompt('新建文件夹名称：', '新建文件夹');
+          if(name === null) return;
+          name = name.trim();
+          if(!name){ toast('文件夹名称不能为空'); return; }
+          api('/api/mkdir', {
+            method: 'POST',
+            body: JSON.stringify({share: st.si, path: st.path, name: name})
+          }).then(function(){
+            st.path = st.path ? st.path.replace(/\/+$/, '') + '/' + name : name;
+            toast('文件夹已创建');
+            render();
+          }).catch(function(err){ toast('创建失败：' + err.message); });
+        };
+        $('fpOk').onclick = function(){
+          closeSheet();
+          resolve({ share: st.si, path: st.path });
+        };
+        $('fpCancel').onclick = function(){ closeSheet(); resolve(null); };
+        loadDirs();
+      }
+      function loadDirs(){
+        var box = $('fpDirs');
+        box.textContent = '读取中…';
+        api('/api/list?share=' + st.si + '&path=' + encodeURIComponent(st.path))
+          .then(function(j){
+            box.textContent = '';
+            var dirs = (j.entries || []).filter(function(e){ return e.dir; });
+            if(!dirs.length){
+              var empty = document.createElement('div');
+              empty.className = 'sub';
+              empty.style.padding = '14px';
+              empty.textContent = '这里没有子文件夹，可直接点“选择当前文件夹”';
+              box.appendChild(empty);
+              return;
+            }
+            dirs.forEach(function(e){
+              var b = document.createElement('div');
+              b.className = 'item';
+              b.textContent = '📁 ' + e.name;
+              b.onclick = function(){ st.path = e.rel; render(); };
+              box.appendChild(b);
+            });
+          })
+          .catch(function(err){ box.textContent = '读取失败：' + err.message; });
+      }
+      $('sheet').classList.add('on');
+      render();
+    });
+  }
+
+  function chooseMoveCopy(action, rels){
+    folderPicker((action === 'move' ? '移动' : '复制') + ' ' + rels.length + ' 项到…')
+      .then(function(dest){
+        if(!dest) return;
+        var actionText = action === 'move' ? '移动' : '复制';
+        sheet([
+          { title: '目标：' + ((S.shares[dest.share] && S.shares[dest.share].name) || '') + (dest.path ? '/' + dest.path : '') },
+          { label: '同名时自动改名（推荐）', run: function(){ submitMoveCopy(action, rels, dest, 'rename'); } },
+          { label: '覆盖同名文件', run: function(){ submitMoveCopy(action, rels, dest, 'overwrite'); } },
+          { label: '跳过同名文件', run: function(){ submitMoveCopy(action, rels, dest, 'skip'); } },
+          { label: '取消', run: function(){} }
+        ]);
+      });
+  }
+
+  function submitMoveCopy(action, rels, dest, conflict){
+    toastLong((action === 'move' ? '正在移动' : '正在复制') + '，大文件夹可能需要一些时间…');
+    api('/api/move-copy', {
+      method: 'POST',
+      body: JSON.stringify({
+        share: S.si, paths: rels, target_share: dest.share, dest: dest.path,
+        action: action, conflict: conflict
+      })
+    }).then(function(r){
+      var done = Number(r.moved || 0) + Number(r.copied || 0);
+      var skipped = Number(r.skipped || 0), failed = Number(r.failed || 0);
+      var msg = (action === 'move' ? '已移动 ' : '已复制 ') + done + ' 项';
+      if(skipped) msg += '，跳过 ' + skipped + ' 项';
+      if(failed) msg += '，失败 ' + failed + ' 项';
+      if(failed && r.results){
+        var errs = r.results.filter(function(x){ return x.status === 'failed'; })
+          .slice(0, 5).map(function(x){ return (x.name || x.path || '') + '：' + (x.error || '失败'); });
+        alert(msg + '\n\n' + errs.join('\n'));
+      }else{
+        toast(msg);
+      }
+      if(action === 'move') closePreviewOverlays();
+      exitSelect(false);
+      load(S.rel);
+    }).catch(function(e){ toast('整理失败：' + e.message); });
+  }
+
+  // ---------------------------------------------------------------- 批量改名
+  function renameSelected(){
+    var rels = (S.entries || []).filter(function(e){ return S.sel.has(e.rel); })
+      .map(function(e){ return e.rel; });
+    Array.from(S.sel).forEach(function(r){ if(rels.indexOf(r) < 0) rels.push(r); });
+    if(!rels.length){ toast('请先选择文件或文件夹'); return; }
+
+    var panel = $('panel');
+    panel.innerHTML =
+      '<div class="share-form">' +
+      '<div class="title" style="padding:0 0 8px">批量改名 ' + rels.length + ' 项</div>' +
+      '<div class="sub" style="padding-bottom:8px">先预览新名称，确认后才会真正修改；同名可自动编号或跳过。</div>' +
+      '<div id="rnTemplates" style="display:flex;gap:6px;overflow-x:auto;padding-bottom:8px;scrollbar-width:none">' +
+        '<button type="button" data-tpl="seq" style="flex:0 0 auto;border:0;border-radius:999px;background:var(--card2);color:var(--txt);padding:7px 12px;font-size:12px">纯序号 01</button>' +
+        '<button type="button" data-tpl="nameSeq" style="flex:0 0 auto;border:0;border-radius:999px;background:var(--card2);color:var(--txt);padding:7px 12px;font-size:12px">原名_01</button>' +
+        '<button type="button" data-tpl="prefix" style="flex:0 0 auto;border:0;border-radius:999px;background:var(--card2);color:var(--txt);padding:7px 12px;font-size:12px">加前缀</button>' +
+        '<button type="button" data-tpl="suffix" style="flex:0 0 auto;border:0;border-radius:999px;background:var(--card2);color:var(--txt);padding:7px 12px;font-size:12px">加后缀</button>' +
+        '<button type="button" data-tpl="replace" style="flex:0 0 auto;border:0;border-radius:999px;background:var(--card2);color:var(--txt);padding:7px 12px;font-size:12px">查找替换</button>' +
+        '<button type="button" data-tpl="lowerExt" style="flex:0 0 auto;border:0;border-radius:999px;background:var(--card2);color:var(--txt);padding:7px 12px;font-size:12px">扩展名小写</button>' +
+        '<button type="button" data-tpl="upperExt" style="flex:0 0 auto;border:0;border-radius:999px;background:var(--card2);color:var(--txt);padding:7px 12px;font-size:12px">扩展名大写</button>' +
+        '<button type="button" data-tpl="exifDate" style="flex:0 0 auto;border:0;border-radius:999px;background:var(--card2);color:var(--txt);padding:7px 12px;font-size:12px">拍摄时间命名</button>' +
+        '<button type="button" data-tpl="clean" style="flex:0 0 auto;border:0;border-radius:999px;background:var(--card2);color:var(--txt);padding:7px 12px;font-size:12px">清理空格/广告</button>' +
+      '</div>' +
+      '<label>查找文字（留空则不替换）</label>' +
+      '<input id="rnFind" placeholder="例如：IMG_">' +
+      '<label>替换为</label>' +
+      '<input id="rnReplace" placeholder="例如：旅行_">' +
+      '<label class="checkline"><input id="rnRegex" type="checkbox">使用正则表达式</label>' +
+      '<label class="checkline"><input id="rnIgnoreCase" type="checkbox">忽略大小写</label>' +
+      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">' +
+        '<div><label>前缀</label><input id="rnPrefix"></div>' +
+        '<div><label>后缀（扩展名前）</label><input id="rnSuffix"></div>' +
+      '</div>' +
+      '<label class="checkline"><input id="rnNumber" type="checkbox" checked>添加序号</label>' +
+      '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">' +
+        '<div><label>起始</label><input id="rnStart" type="number" value="1" min="0"></div>' +
+        '<div><label>位数</label><input id="rnPad" type="number" value="2" min="0" max="12"></div>' +
+        '<div><label>位置</label><select id="rnPos"><option value="suffix">后缀</option><option value="prefix">前缀</option></select></div>' +
+      '</div>' +
+      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">' +
+        '<div><label>排序/序号顺序</label><select id="rnSort">' +
+          '<option value="manual">按选择顺序</option><option value="name_asc">名称升序</option><option value="name_desc">名称降序</option>' +
+          '<option value="time_asc">拍摄/修改时间从旧到新</option><option value="time_desc">拍摄/修改时间从新到旧</option>' +
+          '<option value="size_asc">大小从小到大</option><option value="size_desc">大小从大到小</option>' +
+        '</select></div>' +
+        '<div><label>扩展名</label><select id="rnExt"><option value="keep">保持不变</option><option value="lower">转小写</option><option value="upper">转大写</option></select></div>' +
+      '</div>' +
+      '<label>命名模板（可选，可用 {name} {index} {date} {time} {datetime}）</label>' +
+      '<input id="rnTemplate" placeholder="例如：{date}_{index}，留空使用下面的前后缀规则">' +
+      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">' +
+        '<div><label>强制扩展名（不含点）</label><input id="rnNewExt" placeholder="可选"></div>' +
+        '<div><label>遇到重名</label><select id="rnConflict"><option value="rename">自动改名（推荐）</option><option value="skip">跳过</option></select></div>' +
+      '</div>' +
+      '<label class="checkline"><input id="rnCleanSpaces" type="checkbox">合并并清理文件名多余空格</label>' +
+      '<label class="checkline"><input id="rnStripAd" type="checkbox">去掉结尾常见广告括号（网址/公众号/下载站等）</label>' +
+      '<label class="checkline"><input id="rnUseExif" type="checkbox" checked>照片优先使用 EXIF 拍摄时间，无 EXIF 时用修改时间</label>' +
+      '<div style="display:flex;gap:8px;margin-top:10px">' +
+        '<button class="primary" id="rnPreview" style="flex:1">预览</button>' +
+        '<button id="rnExecute" style="flex:1">执行改名</button>' +
+      '</div>' +
+      '<button id="rnUndo" style="width:100%;margin-top:8px;padding:10px;border:0;border-radius:10px;background:var(--card2);color:var(--txt)">撤销最近一批改名</button>' +
+      '<div id="rnSummary" class="sub" style="padding:10px 0 4px"></div>' +
+      '<div id="rnRows" style="max-height:34vh;overflow:auto;border:1px solid var(--line);border-radius:10px"></div>' +
+      '<button id="rnCancel" style="width:100%;margin-top:10px;padding:11px;border:0;border-radius:10px;background:var(--card2);color:var(--txt)">取消</button>' +
+      '</div>';
+    $('sheet').classList.add('on');
+
+    var lastRows = [];
+    function rule(){
+      return {
+        find: $('rnFind').value, replace: $('rnReplace').value,
+        regex: $('rnRegex').checked, ignore_case: $('rnIgnoreCase').checked,
+        prefix: $('rnPrefix').value, suffix: $('rnSuffix').value,
+        numbering: $('rnNumber').checked,
+        seq_start: Number($('rnStart').value || 1),
+        seq_pad: Number($('rnPad').value || 0),
+        seq_position: $('rnPos').value,
+        ext_mode: $('rnExt').value, new_ext: $('rnNewExt').value,
+        sort_by: $('rnSort').value,
+        name_template: $('rnTemplate').value,
+        clean_spaces: $('rnCleanSpaces').checked,
+        strip_ad: $('rnStripAd').checked,
+        use_exif_date: $('rnUseExif').checked
+      };
+    }
+    function applyTemplate(name){
+      function set(id, value){ var el = $(id); if(el) el.value = value; }
+      function check(id, value){ var el = $(id); if(el) el.checked = value; }
+      set('rnNewExt', ''); set('rnTemplate', ''); set('rnSort', 'manual');
+      check('rnCleanSpaces', false); check('rnStripAd', false); check('rnUseExif', true);
+      if(name === 'seq'){
+        set('rnFind', '.*'); set('rnReplace', '');
+        check('rnRegex', true); check('rnIgnoreCase', false);
+        set('rnPrefix', ''); set('rnSuffix', '');
+        check('rnNumber', true); set('rnStart', '1'); set('rnPad', '2'); set('rnPos', 'suffix');
+        set('rnExt', 'keep');
+      }else if(name === 'nameSeq'){
+        set('rnFind', ''); set('rnReplace', '');
+        check('rnRegex', false); check('rnIgnoreCase', false);
+        set('rnPrefix', ''); set('rnSuffix', '');
+        check('rnNumber', true); set('rnStart', '1'); set('rnPad', '2'); set('rnPos', 'suffix');
+        set('rnExt', 'keep');
+      }else if(name === 'prefix'){
+        set('rnFind', ''); set('rnReplace', '');
+        check('rnRegex', false);
+        set('rnPrefix', $('rnPrefix').value || '前缀_'); set('rnSuffix', '');
+        check('rnNumber', false); set('rnExt', 'keep');
+        $('rnPrefix').focus(); $('rnPrefix').select();
+      }else if(name === 'suffix'){
+        set('rnFind', ''); set('rnReplace', '');
+        check('rnRegex', false);
+        set('rnPrefix', ''); set('rnSuffix', $('rnSuffix').value || '_备份');
+        check('rnNumber', false); set('rnExt', 'keep');
+        $('rnSuffix').focus(); $('rnSuffix').select();
+      }else if(name === 'replace'){
+        check('rnNumber', false);
+        $('rnFind').focus();
+        return;
+      }else if(name === 'exifDate'){
+        set('rnFind', ''); set('rnReplace', '');
+        check('rnRegex', false); set('rnPrefix', ''); set('rnSuffix', '');
+        check('rnNumber', true); set('rnStart', '1'); set('rnPad', '2'); set('rnPos', 'suffix');
+        set('rnSort', 'time_asc'); set('rnTemplate', '{date}_{index}');
+        check('rnUseExif', true); set('rnExt', 'keep');
+      }else if(name === 'clean'){
+        set('rnFind', ''); set('rnReplace', '');
+        check('rnRegex', false); set('rnPrefix', ''); set('rnSuffix', '');
+        check('rnNumber', false); set('rnExt', 'keep');
+        check('rnCleanSpaces', true); check('rnStripAd', true);
+      }else if(name === 'lowerExt' || name === 'upperExt'){
+        set('rnFind', ''); set('rnReplace', '');
+        check('rnRegex', false); set('rnPrefix', ''); set('rnSuffix', '');
+        check('rnNumber', false);
+        set('rnExt', name === 'lowerExt' ? 'lower' : 'upper');
+      }
+      preview();
+    }
+
+    $('rnTemplates').addEventListener('click', function(ev){
+      var btn = ev.target.closest('[data-tpl]');
+      if(btn) applyTemplate(btn.getAttribute('data-tpl'));
+    });
+
+    function renderRows(rows){
+      lastRows = rows || [];
+      var box = $('rnRows');
+      box.innerHTML = '';
+      if(!lastRows.length){ box.textContent = '没有可预览项目'; return; }
+      lastRows.forEach(function(r, i){
+        var row = document.createElement('div');
+        row.style.cssText = 'padding:8px 10px;border-bottom:1px solid var(--line);display:grid;grid-template-columns:minmax(0,1fr) 18px minmax(0,1.25fr);gap:6px;align-items:center';
+        var oldEl = document.createElement('div');
+        oldEl.style.cssText = 'font-size:12px;color:var(--dim);word-break:break-all';
+        oldEl.textContent = r.old_name || r.path;
+        var arrow = document.createElement('div');
+        arrow.textContent = '→';
+        arrow.style.textAlign = 'center';
+        var inp = document.createElement('input');
+        inp.value = r.new_name || '';
+        inp.setAttribute('data-i', String(i));
+        inp.style.cssText = 'width:100%;min-width:0;padding:7px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--txt)';
+        if(r.status === 'failed' || r.status === 'invalid'){
+          inp.style.borderColor = '#e5484d';
+          inp.title = r.error || '名称无效';
+        }
+        inp.oninput = function(){ r.new_name = inp.value; r.dirty = true; };
+        row.appendChild(oldEl); row.appendChild(arrow); row.appendChild(inp);
+        box.appendChild(row);
+        if(r.error){
+          var err = document.createElement('div');
+          err.style.cssText = 'grid-column:1/4;color:#ff7a7a;font-size:12px;padding:0 10px 8px';
+          err.textContent = r.error;
+          box.appendChild(err);
+        }
+      });
+      var c = {renamed:0, skipped:0, unchanged:0, failed:0};
+      lastRows.forEach(function(r){ c[r.status] = (c[r.status] || 0) + 1; });
+      $('rnSummary').textContent = '将改名 ' + c.renamed + ' 项，跳过 ' + c.skipped +
+        ' 项，无变化 ' + c.unchanged + ' 项，问题 ' + c.failed + ' 项。可直接在右侧修改最终名称。';
+    }
+    function preview(){
+      $('rnSummary').textContent = '正在生成预览…';
+      return api('/api/batch-rename/preview', {
+        method: 'POST',
+        body: JSON.stringify({share: S.si, paths: rels, rule: rule(), conflict: $('rnConflict').value})
+      }).then(function(j){
+        renderRows(j.results);
+      }).catch(function(e){
+        $('rnSummary').textContent = '预览失败：' + e.message;
+      });
+    }
+    function execute(){
+      var items = lastRows.map(function(r, i){
+        var inp = $('rnRows').querySelector('input[data-i="' + i + '"]');
+        return {path: r.path, name: inp ? inp.value : (r.new_name || '')};
+      }).filter(function(x){ return x.path; });
+      var btn = $('rnExecute');
+      btn.disabled = true; btn.textContent = '执行中…';
+      api('/api/batch-rename', {
+        method: 'POST',
+        body: JSON.stringify({share: S.si, items: items, conflict: $('rnConflict').value})
+      }).then(function(r){
+        var msg = '已改名 ' + (r.renamed || 0) + ' 项';
+        if(r.skipped) msg += '，跳过 ' + r.skipped;
+        if(r.unchanged) msg += '，无变化 ' + r.unchanged;
+        if(r.failed) msg += '，失败 ' + r.failed;
+        var errs = (r.results || []).filter(function(x){return x.status === 'failed';})
+          .slice(0, 8).map(function(x){ return (x.old_name || x.path) + '：' + (x.error || '失败'); });
+        if(errs.length) alert(msg + '\n\n' + errs.join('\n'));
+        else toast(msg);
+        if(r.renamed > 0){
+          closeSheet();
+          exitSelect(false);
+          load(S.rel);
+        }else{
+          btn.disabled = false; btn.textContent = '执行改名';
+          preview();
+        }
+      }).catch(function(e){
+        btn.disabled = false; btn.textContent = '执行改名';
+        toast('改名失败：' + e.message);
+      });
+    }
+
+    $('rnPreview').onclick = preview;
+    $('rnExecute').onclick = execute;
+    $('rnCancel').onclick = closeSheet;
+    $('rnUndo').onclick = function(){
+      if(!confirm('撤销最近一批成功改名？若原文件名已被占用，对应项目会失败。')) return;
+      api('/api/batch-rename/undo', {method:'POST', body: JSON.stringify({share: S.si})})
+        .then(function(r){
+          toast('已撤销 ' + (r.undone || 0) + ' 项');
+          closeSheet(); exitSelect(false); load(S.rel);
+        }).catch(function(e){ toast('撤销失败：' + e.message); });
+    };
+    preview();
+  }
+
+  // ---------------------------------------------------------------- 图片查看
+  var V = { list: [], idx: 0 };
+
+  function openViewer(e){
+    V.list = S.entries.filter(function(x){ return x.kind === 'image'; });
+    V.idx = Math.max(0, V.list.findIndex(function(x){ return x.rel === e.rel; }));
+    $('viewer').classList.add('on');
+    showImage();
+  }
+
+  function showImage(){
+    var e = V.list[V.idx];
+    if(!e) return;
+    var img = $('vImg');
+    img.src = fileUrl(e, false);
+    $('vTitle').textContent = e.name;
+    $('vFoot').textContent = (V.idx + 1) + ' / ' + V.list.length + '　左右滑动切换';
+    $('vSave').href = fileUrl(e, true);
+    $('vSave').setAttribute('download', e.name);
+    var canEdit = !!S.canDelete;
+    document.querySelectorAll('#vActionsBar [data-act="rename"],#vActionsBar [data-act="delete"]')
+      .forEach(function(btn){ btn.style.display = canEdit ? '' : 'none'; });
+  }
+
+  // 浏览器写不进相册，但可以把图片“分享”给系统的相册/图库，由它保存
+  function saveToAlbum(){
+    var e = V.list[V.idx];
+    if(!e) return;
+    if(!navigator.canShare || !window.File){
+      toast('这个浏览器不支持直接存相册，请长按图片 →「保存图片」');
+      return;
+    }
+    toast('正在准备图片…');
+    fetch(fileUrl(e, true))
+      .then(function(r){ return r.blob(); })
+      .then(function(b){
+        var f = new File([b], e.name, {type: b.type || 'image/jpeg'});
+        if(!navigator.canShare({files: [f]})){
+          toast('这个浏览器不支持分享文件，请长按图片 →「保存图片」');
+          return null;
+        }
+        return navigator.share({files: [f], title: e.name})
+          .then(function(){ toast('已交给系统，选「相册 / 图片」就能存进去'); });
+      })
+      .catch(function(err){
+        if(err && err.name === 'AbortError') return;
+        toast('存相册失败，请长按图片 →「保存图片」');
+      });
+  }
+
+  function stepImage(d){
+    if(!V.list.length) return;
+    V.idx = (V.idx + d + V.list.length) % V.list.length;
+    showImage();
+  }
+
+  (function bindViewer(){
+    var img = $('vImg'), sx = 0, sy = 0, st = 0;
+    img.addEventListener('touchstart', function(ev){
+      sx = ev.touches[0].clientX; sy = ev.touches[0].clientY; st = Date.now();
+    }, {passive:true});
+    img.addEventListener('touchend', function(ev){
+      var t = ev.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
+      if(Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy)){ stepImage(dx < 0 ? 1 : -1); return; }
+      if(Math.abs(dx) < 12 && Math.abs(dy) < 12 && Date.now() - st < 400){
+        $('vtop').classList.toggle('hide');
+        var w = window.innerWidth;
+        if(t.clientX < w * 0.28) stepImage(-1);
+        else if(t.clientX > w * 0.72) stepImage(1);
+      }
+    }, {passive:true});
+    $('vClose').onclick = function(){ $('viewer').classList.remove('on'); };
+    $('vActionsBar').addEventListener('click', function(ev){
+      var btn = ev.target.closest('[data-act]');
+      if(!btn) return;
+      var e = V.list[V.idx];
+      if(!e) return;
+      var act = btn.getAttribute('data-act');
+      if(act === 'share'){
+        markPreviewSheet();
+        openShareForm(e.rel, e.name);
+      }else if(act === 'copy'){
+        markPreviewSheet();
+        chooseMoveCopy('copy', [e.rel]);
+      }else if(act === 'move'){
+        markPreviewSheet();
+        chooseMoveCopy('move', [e.rel]);
+      }else if(act === 'rename'){
+        renameEntryDialog(e);
+        markPreviewSheet();
+      }else if(act === 'delete'){
+        deletePaths([e.rel]);
+      }else if(act === 'album'){
+        saveToAlbum();
+      }else if(act === 'save'){
+        recordFile(e, '大图保存');
+      }
+    });
+    $('tClose').onclick = function(){ $('txtview').classList.remove('on'); };
+    $('tActions').onclick = function(){
+      markPreviewSheet();
+      openEntryActions(curText);
+    };
+    $('tSave').onclick = function(){
+      if(curText) triggerDownload(curText, '文本预览保存');
+    };
+  })();
+
+  // ---------------------------------------------------------------- 菜单
+  function sheet(items){
+    var panel = $('panel');
+    panel.innerHTML = '';
+    items.forEach(function(it){
+      if(it.title){
+        var t = document.createElement('div');
+        t.className = 'title';
+        t.textContent = it.title;
+        panel.appendChild(t);
+        return;
+      }
+      var b = document.createElement('div');
+      b.className = 'item' + (it.danger ? ' danger' : '');
+      b.textContent = it.label;
+      b.onclick = function(){ closeSheet(); setTimeout(it.run, 20); };
+      panel.appendChild(b);
+    });
+    $('sheet').classList.add('on');
+  }
+  function closeSheet(){ $('sheet').classList.remove('on','preview-sheet'); }
+  $('sheet').addEventListener('click', function(ev){ if(ev.target === $('sheet')) closeSheet(); });
+
+  // ---------------------------------------------------------------- 事件
+  $('btnUp').onclick = function(){
+    if(!S.rel){ toast('已经在共享根目录'); return; }
+    var p = S.rel.indexOf('/') >= 0 ? S.rel.slice(0, S.rel.lastIndexOf('/')) : '';
+    load(p);
+  };
+
+  $('btnRefresh').onclick = function(){ refreshNow(); };
+
+  $('btnView').onclick = function(){
+    S.mode = S.mode === 'grid' ? 'list' : 'grid';
+    localStorage.setItem('fs_mode', S.mode);
+    render();
+  };
+
+  $('btnMore').onclick = function(){
+    var items = [
+      { label: S.mode === 'grid' ? '切换为列表' : '切换为图片网格', run: function(){
+          S.mode = S.mode === 'grid' ? 'list' : 'grid';
+          localStorage.setItem('fs_mode', S.mode); render();
+        } },
+      { label: '刷新当前目录', run: function(){ refreshNow(); } },
+      { label: '全选当前目录', run: function(){
+          S.selMode = true; S.entries.forEach(function(e){ S.sel.add(e.rel); });
+          syncDock(); render();
+        } },
+      { label: '搜索当前共享', run: function(){ setTimeout(function(){ $('searchInput').focus(); }, 50); } },
+      { label: '空间清理 / 重复文件', run: function(){ openStorageCleanup(); } },
+      { label: '操作日志 / 登录设备', run: function(){ openSecurityCenter(); } },
+      { label: '回收站（还原 / 彻底删除）', run: function(){ openTrash(); } },
+      { label: '我的分享链接', run: function(){ openShares(); } },
+      { label: '分享当前目录', run: function(){ shareCurrentDir(); } },
+      { label: '创建文件收集链接（别人上传到当前目录）', run: function(){
+          openCollectForm(S.rel || '', (S.shares[S.si] && S.shares[S.si].name) || '当前目录');
+        } },
+      { label: '下载记录（本机重新下载）', run: function(){ openDlHist(); } },
+      { label: '保存位置 / 相册说明', run: function(){
+          alert('一、手机浏览器打开（现在这样）\n' +
+            '· 安卓：下载进「文件管理 → Download（下载）」，可看通知栏进度\n' +
+            '· iPhone：进「文件」App →「浏览」→「下载项」，不会自动进相册\n' +
+            '· 单张图片想进相册：点开大图，长按 →「保存图片」\n' +
+            '· 多选后可选择「打包 ZIP」（推荐，支持文件夹）或「逐个保存」\n' +
+            '· 手机浏览器可能拦截连续多文件下载，被拦截时请改用 ZIP\n' +
+            '· ⋯ 菜单「下载记录」可查看并重新下载本机发起过的文件\n\n' +
+            '二、用「FShare 网页版」App 打开同一地址\n' +
+            '· 图片 → 相册「网页版图片」，多选也是一张张原图存进去，不压缩\n' +
+            '· 视频 → 相册「网页版视频」；其它文件和 zip → 文件管理「下载/网页版文件」\n' +
+            '· 下完弹窗告诉你存在哪，能一键打开\n\n' +
+            '三、用「FShare 原生版」App\n' +
+            '· 图片进相册「文件互通图片」，其它进「下载/文件互通文件」，保存位置还能自己挑\n\n' +
+            '⋯ 菜单 →「安装安卓 App（两个版本）」里两个都能下，包名不同，可同时安装。');
+        } },
+      { label: '安装安卓 App（两个版本）', run: function(){ location.href = withToken('/apk'); } },
+      { label: '电脑端设置（目录 / 密码 / 端口）', run: function(){ location.href = withToken('/settings'); } },
+      { label: '关于 / 目录对照', run: function(){
+          var lines = S.shares.map(function(s){ return '· ' + s.name + '  →  电脑 ' + (s.path || ''); });
+          alert('FShare 网页版\n电脑：' + location.host + '\n\n共享目录对照（左边是网页里的名字，右边是电脑上的真实位置）：\n' + lines.join('\n') +
+            '\n\n现在这一层：' + ((S.shares[S.si] && S.shares[S.si].path) || '') + (S.rel ? '\\' + S.rel.replace(/\//g, '\\') : '') +
+            '\n\n下载位置：安卓在 内部存储/Download；iPhone 在「文件 → 浏览 → 下载项」');
+        } },
+      { label: '关闭', run: function(){} }
+    ];
+    sheet(items);
+  };
+
+  $('btnUpload').onclick = function(){
+    sheet([{ title: '上传到：' + (S.rel || (S.shares[S.si] && S.shares[S.si].name) || '') },
+      { label: '从相册选（可多选）', run: function(){ pick('image'); } },
+      { label: '从视频里选（可多选）', run: function(){ pick('video'); } },
+      { label: '从文件选（可多选）', run: function(){ pick('any'); } }]);
+  };
+
+  $('pickImage').onchange = function(){ uploadFiles(this.files); };
+  $('pickVideo').onchange = function(){ uploadFiles(this.files); };
+  $('pickAny').onchange = function(){ uploadFiles(this.files); };
+
+  $('btnMkdir').onclick = function(){
+    var name = window.prompt('新建文件夹名称：', '新建文件夹');
+    if(!name) return;
+    api('/api/mkdir', { method:'POST', body: JSON.stringify({share: S.si, path: S.rel, name: name}) })
+      .then(function(){ toast('已创建'); load(S.rel); })
+      .catch(function(err){ toast('创建失败：' + err.message); });
+  };
+
+  $('btnSelect').onclick = function(){
+    if(!S.entries.length) return;
+    S.selMode = true;
+    syncDock();
+  };
+
+  $('btnAll').onclick = function(){
+    S.selMode = true;
+    var unselectAll = S.sel.size >= S.entries.length;
+    S.entries.forEach(function(e){
+      if(unselectAll) S.sel.delete(e.rel); else S.sel.add(e.rel);
+      paintSel(e.rel);
+    });
+    syncDock();
+  };
+
+  $('btnZip').onclick = zipSelected;
+  $('btnPack').onclick = compressSelected;
+  $('btnUnpack').onclick = extractSelected;
+  $('btnDel').onclick = deleteSelected;
+  $('btnCancel').onclick = function(){ exitSelect(true); };
+  $('btnShare').onclick = shareCurrentSelection;
+  $('btnOrganize').onclick = organizeSelected;
+  $('btnRename').onclick = renameSelected;
+
+  // ---------------------------------------------------------------- 搜索
+  function runSearch(q){
+    q = (q || '').trim();
+    if(!q){
+      if(S.view === 'search') load(S.rel);
+      return;
+    }
+    S.view = 'search';
+    api('/api/search?share=' + S.si + '&q=' + encodeURIComponent(q) + '&limit=200')
+      .then(function(j){
+        S.entries = j.entries || [];
+        render();
+        if(j.truncated) toastLong('结果较多，仅显示前 ' + S.entries.length + ' 项，请把关键词写长一点');
+      })
+      .catch(function(err){
+        S.entries = [];
+        render();
+        toast('搜索失败：' + err.message);
+      });
+  }
+  $('searchInput').addEventListener('input', function(){
+    clearTimeout(S.searchTimer);
+    var v = this.value;
+    S.searchTimer = setTimeout(function(){ runSearch(v); }, 320);
+  });
+  $('searchClear').onclick = function(){
+    $('searchInput').value = '';
+    load(S.rel);
+  };
+
+  // ---------------------------------------------------------------- 空间清理 / 安全中心
+  function toolPanel(title, sub){
+    var panel = $('panel');
+    panel.innerHTML =
+      '<div class="share-form">' +
+      '<div class="title" style="padding:0 0 6px">' + esc(title) + '</div>' +
+      (sub ? '<div class="sub" style="padding-bottom:8px">' + sub + '</div>' : '') +
+      '<div id="toolBody"><div class="sub">加载中…</div></div>' +
+      '<button id="toolClose" style="width:100%;margin-top:12px;padding:11px;border:0;border-radius:10px;background:var(--card2);color:var(--txt)">关闭</button>' +
+      '</div>';
+    $('toolClose').onclick = closeSheet;
+    $('sheet').classList.add('on');
+    return $('toolBody');
+  }
+
+  function openStorageCleanup(){
+    var body = toolPanel('空间清理 / 重复文件', '删除会优先移入当前共享的 FShare 回收站，可还原；扫描大目录时请稍等。');
+    var shareOpts = S.shares.map(function(s, i){
+      return '<option value="' + i + '"' + (i === S.si ? ' selected' : '') + '>' + esc(s.name) + '</option>';
+    }).join('');
+    body.innerHTML =
+      '<div style="display:flex;gap:8px;margin-bottom:10px">' +
+      '<select id="stShare" style="flex:1">' + shareOpts + '</select>' +
+      '<button class="primary" id="stScan">扫描</button></div>' +
+      '<div id="stResult"></div>';
+    var selected = new Set();
+
+    function pathRow(path, size){
+      return '<label style="display:flex;gap:8px;align-items:flex-start;padding:8px 4px;border-bottom:1px solid var(--line)">' +
+        '<input type="checkbox" class="st-check" data-path="' + esc(path) + '" style="margin-top:3px">' +
+        '<span style="min-width:0;flex:1"><span style="display:block;font-size:12.5px;word-break:break-all">' + esc(path) + '</span>' +
+        '<span class="sub">' + (size != null ? fmtSize(size) : '') + '</span></span></label>';
+    }
+    function bindChecks(rootEl){
+      rootEl.querySelectorAll('.st-check').forEach(function(cb){
+        cb.onchange = function(){
+          var p = cb.getAttribute('data-path');
+          if(cb.checked) selected.add(p); else selected.delete(p);
+          var btn = $('stDelete');
+          if(btn) btn.textContent = '删除选中（' + selected.size + '）到回收站';
+        };
+      });
+    }
+    function render(d){
+      var catNames = {image:'图片',video:'视频',audio:'音频',doc:'文档',archive:'压缩包',code:'代码',other:'其他',folder:'文件夹'};
+      var cats = Object.keys(d.categories || {}).map(function(k){
+        var c = d.categories[k];
+        return '<div style="display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid var(--line)">' +
+          '<span>' + (catNames[k] || k) + '</span><span class="sub">' + c.count + ' 个 · ' + fmtSize(c.size) + '</span></div>';
+      }).join('');
+      var dupHtml = (d.duplicates || []).map(function(g){
+        return '<div style="border:1px solid var(--line);border-radius:10px;margin:8px 0;overflow:hidden">' +
+          '<div style="padding:8px;background:var(--card2);font-size:12.5px">重复 ' + g.count + ' 份，单文件 ' +
+          fmtSize(g.size) + '，可省 ' + fmtSize(g.waste) + '</div>' +
+          g.files.map(function(f){ return pathRow(f.path, f.size); }).join('') + '</div>';
+      }).join('') || '<div class="sub" style="padding:8px 0">未发现可哈希确认的重复文件。</div>';
+      var largeHtml = (d.largest || []).slice(0, 30).map(function(f){ return pathRow(f.path, f.size); }).join('');
+      var emptyHtml = (d.empty_dirs || []).slice(0, 50).map(function(p){
+        return '<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)">' +
+          '<span style="font-size:12px;word-break:break-all">' + esc(p) + '</span>' +
+          '<button data-empty="' + esc(p) + '" class="st-empty" style="flex:0 0 auto;border:0;border-radius:8px;background:var(--card2);color:var(--txt);padding:5px 9px">移入回收站</button></div>';
+      }).join('') || '<div class="sub" style="padding:8px 0">没有空目录。</div>';
+      $('stResult').innerHTML =
+        '<div class="sub" style="margin-bottom:6px">磁盘：可用 ' + fmtSize(d.disk.free) + ' / 共 ' + fmtSize(d.disk.total) +
+        '；当前统计 ' + fmtSize(d.total_size) + '，' + d.total_files + ' 个文件' + (d.truncated ? '（文件很多，结果已截断）' : '') + '</div>' +
+        '<div style="margin:8px 0">' + cats + '</div>' +
+        '<button class="danger" id="stDelete" style="width:100%;padding:11px;border:0;border-radius:10px;background:#5a2428;color:#ffd7d9">删除选中（0）到回收站</button>' +
+        '<div class="title" style="font-size:14px;margin:14px 0 4px">重复文件（建议每组保留一份）</div>' + dupHtml +
+        '<div class="title" style="font-size:14px;margin:14px 0 4px">大文件 Top 30</div>' + largeHtml +
+        '<div class="title" style="font-size:14px;margin:14px 0 4px">空目录</div>' + emptyHtml;
+      bindChecks($('stResult'));
+      $('stDelete').onclick = function(){
+        var paths = Array.from(selected);
+        if(!paths.length){ toast('请先勾选文件'); return; }
+        if(!confirm('将选中的 ' + paths.length + ' 项移入回收站？')) return;
+        api('/api/delete', {method:'POST', body: JSON.stringify({share: Number($('stShare').value), paths: paths})})
+          .then(function(r){
+            toast('已移入回收站 ' + (r.deleted || []).length + ' 项');
+            selected.clear(); scan();
+          }).catch(function(e){ toast('删除失败：' + e.message); });
+      };
+      $('stResult').querySelectorAll('.st-empty').forEach(function(b){
+        b.onclick = function(){
+          var p = b.getAttribute('data-empty');
+          if(!confirm('把空目录移入回收站？\n' + p)) return;
+          api('/api/delete', {method:'POST', body: JSON.stringify({share: Number($('stShare').value), paths:[p]})})
+            .then(function(){ toast('已处理'); scan(); })
+            .catch(function(e){ toast('删除失败：' + e.message); });
+        };
+      });
+    }
+    function scan(){
+      selected.clear();
+      $('stResult').innerHTML = '<div class="sub">正在扫描文件大小和哈希，大目录可能需要几分钟…</div>';
+      var si = $('stShare').value;
+      api('/api/storage/overview?share=' + encodeURIComponent(si) + '&top=30&dup_limit=80')
+        .then(render)
+        .catch(function(e){ $('stResult').innerHTML = '<div style="color:#ff8a8a">扫描失败：' + esc(e.message) + '</div>'; });
+    }
+    $('stScan').onclick = scan;
+    scan();
+  }
+
+  function openSecurityCenter(){
+    var body = toolPanel('操作日志 / 登录设备', '可远程下线指定设备，或一键失效全部登录和全部分享链接。');
+    body.innerHTML =
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">' +
+      '<button id="secRevokeAll" style="border:0;border-radius:10px;background:#5a2428;color:#ffd7d9;padding:9px 12px">一键失效所有登录</button>' +
+      '<button id="secRevokeShares" style="border:0;border-radius:10px;background:var(--card2);color:var(--txt);padding:9px 12px">一键失效全部分享</button>' +
+      '<button id="secReload" style="border:0;border-radius:10px;background:var(--card2);color:var(--txt);padding:9px 12px">刷新</button></div>' +
+      '<div class="title" style="font-size:14px">登录设备</div><div id="secDevices" class="sub">加载中…</div>' +
+      '<div class="title" style="font-size:14px;margin-top:14px">最近操作</div><div id="secLogs" class="sub">加载中…</div>';
+
+    function fmtTs(ts){ return ts ? new Date(ts * 1000).toLocaleString() : ''; }
+    function load(){
+      Promise.all([api('/api/auth/devices'), api('/api/logs?limit=120')]).then(function(rs){
+        var ds = rs[0].devices || [];
+        $('secDevices').innerHTML = ds.length ? ds.map(function(d){
+          return '<div style="display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)">' +
+            '<div style="min-width:0"><div style="font-size:13px">' + esc(d.device_name || '未知设备') + (d.current ? '（当前）' : '') + '</div>' +
+            '<div class="sub">' + esc(d.ip || '') + ' · 最近 ' + fmtTs(d.last_active) + '</div></div>' +
+            (d.current ? '' : '<button data-sid="' + esc(d.sid) + '" class="sec-kick" style="flex:0 0 auto;border:0;border-radius:8px;background:#5a2428;color:#ffd7d9;padding:6px 10px">下线</button>') +
+            '</div>';
+        }).join('') : '<div class="sub">没有独立登录会话；未设访问密码或使用旧令牌登录时不显示设备。</div>';
+        $('secDevices').querySelectorAll('.sec-kick').forEach(function(b){
+          b.onclick = function(){
+            api('/api/auth/revoke', {method:'POST', body: JSON.stringify({sid:b.getAttribute('data-sid')})})
+              .then(function(){ toast('设备已下线'); load(); });
+          };
+        });
+        var logs = rs[1].logs || [];
+        $('secLogs').innerHTML = logs.length ? logs.map(function(l){
+          var detail = '';
+          try { detail = esc(JSON.stringify(l.detail || {})); } catch(e){}
+          return '<div style="padding:7px 0;border-bottom:1px solid var(--line)">' +
+            '<div style="font-size:12.5px"><b>' + esc(l.action || '') + '</b> <span class="sub">' + esc(l.time || fmtTs(l.ts)) + '</span></div>' +
+            '<div class="sub" style="word-break:break-all">' + esc(l.ip || '') + ' ' + detail + '</div></div>';
+        }).join('') : '<div class="sub">暂无日志。</div>';
+      }).catch(function(e){
+        $('secDevices').innerHTML = '<div style="color:#ff8a8a">加载失败：' + esc(e.message) + '</div>';
+      });
+    }
+    $('secReload').onclick = load;
+    $('secRevokeAll').onclick = function(){
+      if(!confirm('确定让所有手机、网页和 PC 登录立即失效？\n执行后需要重新输入访问密码。')) return;
+      api('/api/auth/revoke-all', {method:'POST', body:'{}'}).then(function(r){
+        if(r.token){ S.token = r.token; localStorage.setItem('fs_token', r.token); }
+        toast('已失效全部登录'); load();
+      }).catch(function(e){ toast('操作失败：' + e.message); });
+    };
+    $('secRevokeShares').onclick = function(){
+      if(!confirm('确定一键停用当前所有分享链接？链接记录保留，但公开访问会立即失效。')) return;
+      api('/api/shares/revoke-all', {method:'POST', body:'{}'}).then(function(r){
+        toast('已失效 ' + (r.revoked || 0) + ' 个分享');
+      }).catch(function(e){ toast('操作失败：' + e.message); });
+    };
+    load();
+  }
+
+  // ---------------------------------------------------------------- 回收站
+  function miniBtn(text, cls, fn){
+    var b = document.createElement('button');
+    b.textContent = text;
+    if(cls) b.className = cls;
+    b.onclick = fn;
+    return b;
+  }
+
+  function openTrash(){
+    exitSelect(false);
+    S.view = 'trash';
+    S.trash = [];
+    main.innerHTML = '<div class="empty">正在读取回收站…</div>';
+    syncDock();
+    api('/api/trash/list?share=' + S.si)
+      .then(function(j){ S.trash = j.entries || []; render(); })
+      .catch(function(err){
+        main.innerHTML = '';
+        var d = document.createElement('div');
+        d.className = 'empty';
+        d.textContent = '回收站读取失败：' + err.message;
+        main.appendChild(d);
+      });
+  }
+
+  function renderTrash(){
+    var bar = document.createElement('div');
+    bar.className = 'tool-actions';
+    bar.appendChild(miniBtn('← 返回文件', '', function(){ load(S.rel); }));
+    bar.appendChild(miniBtn('清空回收站', 'danger', function(){
+      if(!S.trash.length){ toast('回收站是空的'); return; }
+      if(!confirm('确定永久清空回收站？此操作不能恢复。')) return;
+      api('/api/trash/empty', {method:'POST', body:JSON.stringify({share:S.si})})
+        .then(function(){ toast('回收站已清空'); openTrash(); })
+        .catch(function(e){ toast('清空失败：' + e.message); });
+    }));
+    main.appendChild(bar);
+
+    if(!S.trash.length){
+      var empty = document.createElement('div');
+      empty.className = 'empty';
+      empty.textContent = '回收站是空的';
+      main.appendChild(empty);
+      return;
+    }
+    var wrap = document.createElement('div');
+    wrap.className = 'list';
+    S.trash.forEach(function(it){
+      var row = document.createElement('div');
+      row.className = 'row';
+      var media;
+      if(!it.dir && it.kind === 'image'){
+        var img = document.createElement('img');
+        img.className = 'thumb';
+        img.loading = 'lazy';
+        img.decoding = 'async';
+        img.alt = it.name || '';
+        img.src = trashThumbUrl(it.id);
+        img.onerror = function(){
+          var ico = document.createElement('div');
+          ico.className = 'ico';
+          ico.textContent = '🖼';
+          if(img.parentNode) img.parentNode.replaceChild(ico, img);
+        };
+        media = img;
+      }else{
+        media = document.createElement('div');
+        media.className = 'ico';
+        media.textContent = it.dir ? '📁' : (it.kind === 'video' ? '🎬' : it.kind === 'audio' ? '🎵' : '📄');
+      }
+      var meta = document.createElement('div');
+      meta.className = 'meta';
+      var nm = document.createElement('div');
+      nm.className = 'name';
+      nm.textContent = it.name || '未命名';
+      var sub = document.createElement('div');
+      sub.className = 'trash-orig';
+      var when = it.deleted_at ? fmtTime(it.deleted_at) : '';
+      var size = it.dir ? '文件夹' : fmtSize(it.size || 0);
+      sub.textContent = size + (when ? ' · 删除于 ' + when : '') + (it.original ? ' · 原位置：' + it.original : '');
+      meta.appendChild(nm); meta.appendChild(sub);
+      var acts = document.createElement('div');
+      acts.className = 'row-actions';
+      acts.appendChild(miniBtn('还原', '', function(){
+        api('/api/trash/restore', {method:'POST', body:JSON.stringify({share:S.si, id:it.id})})
+          .then(function(j){ toast('已还原到：' + (j.rel || '')); openTrash(); })
+          .catch(function(e){ toast('还原失败：' + e.message); });
+      }));
+      acts.appendChild(miniBtn('彻底删除', 'danger', function(){
+        if(!confirm('彻底删除「' + (it.name || '') + '」？不能恢复。')) return;
+        api('/api/trash/purge', {method:'POST', body:JSON.stringify({share:S.si, id:it.id})})
+          .then(function(){ toast('已彻底删除'); openTrash(); })
+          .catch(function(e){ toast('删除失败：' + e.message); });
+      }));
+      row.appendChild(media); row.appendChild(meta); row.appendChild(acts);
+      wrap.appendChild(row);
+    });
+    main.appendChild(wrap);
+  }
+
+  // ---------------------------------------------------------------- 分享链接
+  function copyText(text){
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      return navigator.clipboard.writeText(text).catch(function(){ window.prompt('复制链接：', text); });
+    }
+    window.prompt('复制链接：', text);
+    return Promise.resolve();
+  }
+
+  function shareCurrentSelection(){
+    var rels = Array.from(S.sel);
+    if(!rels.length){ toast('请选择文件或文件夹'); return; }
+    if(rels.length === 1){
+      var rel = rels[0];
+      openShareForm(rel, rel.split('/').pop() || rel);
+    }else{
+      openMultiShareForm(rels);
+    }
+  }
+
+  function shareCurrentDir(){
+    var name = (S.shares[S.si] && S.shares[S.si].name) || '共享目录';
+    openShareForm(S.rel || '', S.rel ? S.rel.split('/').pop() : name);
+  }
+
+  function shareFormHtml(title){
+    return '<div class="share-form">' +
+      '<div class="title" style="padding:0 0 8px">创建分享：' + esc(title) + '</div>' +
+      '<label>提取码（留空则知道链接即可访问）</label>' +
+      '<input id="shPwd" inputmode="numeric" maxlength="12" placeholder="可选">' +
+      '<label>有效期</label>' +
+      '<select id="shDays">' +
+        '<option value="1">1 天</option>' +
+        '<option value="7" selected>7 天</option>' +
+        '<option value="30">30 天</option>' +
+        '<option value="90">90 天</option>' +
+        '<option value="0">永久有效</option>' +
+      '</select>' +
+      '<label>最大下载次数（0 为不限）</label>' +
+      '<input id="shMax" type="number" min="0" step="1" value="0">' +
+      '<label class="checkline"><input id="shZip" type="checkbox" checked>允许打包下载文件夹</label>' +
+      '<label>备注（仅自己可见）</label>' +
+      '<textarea id="shNote" maxlength="200" placeholder="例如：发给客户的资料"></textarea>' +
+      '<button class="primary" id="shCreate">创建分享链接</button>' +
+    '</div>';
+  }
+
+  function showShareCreated(link){
+    var url = location.origin + link.url;
+    var panel = $('panel');
+    panel.innerHTML = '';
+    var box = document.createElement('div');
+    box.className = 'share-form';
+    var title = document.createElement('div');
+    title.className = 'title';
+    title.style.padding = '0 0 8px';
+    title.textContent = '分享已创建';
+    var urlBox = document.createElement('div');
+    urlBox.className = 'share-url';
+    urlBox.textContent = url;
+    var copy = document.createElement('button');
+    copy.className = 'primary';
+    copy.textContent = '复制链接';
+    copy.onclick = function(){ copyText(url).then(function(){ toast('链接已复制'); }); };
+    var manage = document.createElement('button');
+    manage.className = 'primary';
+    manage.style.background = 'var(--card2)';
+    manage.style.marginTop = '10px';
+    manage.textContent = '管理全部分享';
+    manage.onclick = openShares;
+    box.appendChild(title); box.appendChild(urlBox); box.appendChild(copy); box.appendChild(manage);
+    panel.appendChild(box);
+    $('sheet').classList.add('on');
+  }
+
+  function openShareForm(rel, title){
+    var panel = $('panel');
+    panel.innerHTML = shareFormHtml(title);
+    $('sheet').classList.add('on');
+    $('shCreate').onclick = function(){
+      var btn = this;
+      btn.disabled = true;
+      btn.textContent = '创建中…';
+      api('/api/shares/create', {
+        method: 'POST',
+        body: JSON.stringify({
+          share: S.si,
+          path: rel,
+          password: $('shPwd').value.trim(),
+          expire_days: Number($('shDays').value),
+          max_downloads: Number($('shMax').value || 0),
+          allow_zip: $('shZip').checked,
+          note: $('shNote').value
+        })
+      }).then(function(j){
+        showShareCreated(j.link);
+      }).catch(function(e){
+        toast('创建失败：' + e.message);
+        btn.disabled = false;
+        btn.textContent = '创建分享链接';
+      });
+    };
+  }
+
+  function shareOptionsHtml(prefix, maxLabel, maxValue, extra){
+    return '<label>提取码（留空则知道链接即可访问）</label>' +
+      '<input id="' + prefix + 'Pwd" inputmode="numeric" maxlength="12" placeholder="可选">' +
+      '<label>有效期</label>' +
+      '<select id="' + prefix + 'Days">' +
+        '<option value="1">1 天</option><option value="7" selected>7 天</option>' +
+        '<option value="30">30 天</option><option value="90">90 天</option>' +
+        '<option value="0">永久有效</option>' +
+      '</select>' +
+      '<label>' + maxLabel + '</label>' +
+      '<input id="' + prefix + 'Max" type="number" min="0" step="1" value="' + maxValue + '">' +
+      (extra || '') +
+      '<label>备注（仅自己可见）</label>' +
+      '<textarea id="' + prefix + 'Note" maxlength="200" placeholder="例如：发给客户的资料"></textarea>';
+  }
+
+  function openMultiShareForm(rels){
+    var panel = $('panel');
+    panel.innerHTML = '<div class="share-form">' +
+      '<div class="title" style="padding:0 0 8px">创建清单分享：已选 ' + rels.length + ' 项</div>' +
+      '<div class="sub" style="padding-bottom:8px">对方通过一个链接查看这些文件和文件夹，不能访问清单外内容。</div>' +
+      shareOptionsHtml('ms', '最大下载次数（0 为不限）', 0,
+        '<label class="checkline"><input id="msZip" type="checkbox" checked>允许一键打包下载全部内容</label>') +
+      '<button class="primary" id="msCreate">创建清单分享链接</button></div>';
+    $('sheet').classList.add('on');
+    $('msCreate').onclick = function(){
+      var btn = this;
+      btn.disabled = true; btn.textContent = '创建中…';
+      api('/api/shares/create-multi', {
+        method: 'POST',
+        body: JSON.stringify({
+          share: S.si, paths: rels,
+          password: $('msPwd').value.trim(), expire_days: Number($('msDays').value),
+          max_downloads: Number($('msMax').value || 0), allow_zip: $('msZip').checked,
+          note: $('msNote').value
+        })
+      }).then(function(j){ showShareCreated(j.link); })
+        .catch(function(e){
+          toast('创建失败：' + e.message);
+          btn.disabled = false; btn.textContent = '创建清单分享链接';
+        });
+    };
+  }
+
+  function openCollectForm(rel, title){
+    var panel = $('panel');
+    panel.innerHTML = '<div class="share-form">' +
+      '<div class="title" style="padding:0 0 8px">创建文件收集链接：' + esc(title || '收集目录') + '</div>' +
+      '<div class="sub" style="padding-bottom:8px">别人只能上传文件到这个目录，不能浏览、下载或删除目录里的其他文件。</div>' +
+      shareOptionsHtml('cs', '最多收集文件数（0 为不限）', 0,
+        '<label>单个文件大小上限（MB，0 为不限）</label>' +
+        '<input id="csSize" type="number" min="0" step="1" value="0">') +
+      '<button class="primary" id="csCreate">创建收集链接</button></div>';
+    $('sheet').classList.add('on');
+    $('csCreate').onclick = function(){
+      var btn = this;
+      btn.disabled = true; btn.textContent = '创建中…';
+      api('/api/shares/create-collect', {
+        method: 'POST',
+        body: JSON.stringify({
+          share: S.si, path: rel || '',
+          password: $('csPwd').value.trim(), expire_days: Number($('csDays').value),
+          max_uploads: Number($('csMax').value || 0),
+          max_file_size: Number($('csSize').value || 0),
+          note: $('csNote').value
+        })
+      }).then(function(j){ showShareCreated(j.link); })
+        .catch(function(e){
+          toast('创建失败：' + e.message);
+          btn.disabled = false; btn.textContent = '创建收集链接';
+        });
+    };
+  }
+
+  function shareStatus(link){
+    var now = Math.floor(Date.now() / 1000);
+    if(link.revoked) return {cls:'badge-off', text:'已撤销'};
+    if(link.expire_at && link.expire_at < now) return {cls:'badge-warn', text:'已过期'};
+    var max = Number(link.max_downloads || 0);
+    if(max > 0 && Number(link.downloads || 0) >= max) return {cls:'badge-warn', text:'次数用完'};
+    var upMax = Number(link.max_uploads || 0);
+    if((link.mode || 'path') === 'collect' && upMax > 0 && Number(link.uploads || 0) >= upMax)
+      return {cls:'badge-warn', text:'收集已满'};
+    return {cls:'badge-ok', text:'有效'};
+  }
+
+  function openShares(){
+    var panel = $('panel');
+    panel.innerHTML = '<div class="share-form"><div class="title">我的分享链接</div>' +
+      '<button id="shRevokeAll" style="width:100%;margin:6px 0 8px;padding:10px;border:0;border-radius:10px;background:#5a2428;color:#ffd7d9">一键失效全部分享</button>' +
+      '<div id="shList" style="color:var(--dim);font-size:13px;padding:8px 0">加载中…</div></div>';
+    $('sheet').classList.add('on');
+    $('shRevokeAll').onclick = function(){
+      if(!confirm('确定停用当前所有分享链接？')) return;
+      api('/api/shares/revoke-all', {method:'POST', body:'{}'})
+        .then(function(r){ toast('已失效 ' + (r.revoked || 0) + ' 个分享'); openShares(); })
+        .catch(function(e){ toast('操作失败：' + e.message); });
+    };
+    api('/api/shares').then(function(j){
+      var box = $('shList');
+      box.textContent = '';
+      var links = j.links || [];
+      if(!links.length){
+        box.textContent = '还没有分享链接。长按或选择一个文件后点「分享」，也可以在 ⋯ 菜单分享当前目录。';
+        return;
+      }
+      links.forEach(function(link){
+        var st = shareStatus(link);
+        var mode = link.mode || 'path';
+        var item = document.createElement('div');
+        item.className = 'share-item';
+        var itemIcon = mode === 'collect' ? '📥 ' : (mode === 'multi' ? '📚 ' : (link.is_dir ? '📁 ' : '📄 '));
+        var nm = document.createElement('div');
+        nm.className = 'nm';
+        nm.textContent = itemIcon + (link.name || '分享');
+        var sub = document.createElement('div');
+        sub.className = 'sub';
+        var max = Number(link.max_downloads || 0);
+        var lines = ['状态：' + st.text];
+        if(mode === 'collect'){
+          var upMax = Number(link.max_uploads || 0);
+          lines.push('上传 ' + Number(link.uploads || 0) + ' / ' + (upMax > 0 ? upMax : '不限'));
+          if(link.max_file_size) lines.push('单文件≤' + link.max_file_size + 'MB');
+        }else{
+          if(mode === 'multi') lines.push('清单 ' + Number(link.item_count || (link.items || []).length || 0) + ' 项');
+          lines.push('下载 ' + Number(link.downloads || 0) + ' / ' + (max > 0 ? max : '不限'));
+        }
+        lines.push(link.expire_at ? ('到期 ' + fmtTime(link.expire_at)) : '永久有效');
+        lines.push('创建 ' + fmtTime(link.created_at));
+        lines.push('提取码：' + (link.password_hash ? '有' : '无'));
+        if(mode !== 'multi') lines.push('位置：' + (link.path || '共享根目录'));
+        if(link.note) lines.push('备注：' + link.note);
+        sub.textContent = lines.join(' · ');
+        var btns = document.createElement('div');
+        btns.className = 'btns';
+
+        if(st.text === '有效'){
+          btns.appendChild(miniBtn('复制链接', '', function(){
+            copyText(location.origin + '/s/' + link.id).then(function(){ toast('链接已复制'); });
+          }));
+        }
+        btns.appendChild(miniBtn(link.revoked ? '恢复' : '撤销', '', function(){
+          api('/api/shares/revoke', {
+            method:'POST',
+            body:JSON.stringify({id:link.id, revoked:!link.revoked})
+          }).then(openShares).catch(function(e){ toast('操作失败：' + e.message); });
+        }));
+        btns.appendChild(miniBtn('删除', 'danger', function(){
+          if(!confirm('删除这条分享记录？链接将立即失效。')) return;
+          api('/api/shares/delete', {method:'POST', body:JSON.stringify({id:link.id})})
+            .then(openShares).catch(function(e){ toast('删除失败：' + e.message); });
+        }));
+        item.appendChild(nm); item.appendChild(sub); item.appendChild(btns);
+        box.appendChild(item);
+      });
+    }).catch(function(e){
+      $('shList').textContent = '加载失败：' + e.message;
+    });
+  }
+
+  window.addEventListener('keydown', function(ev){
+    if(ev.key === 'Escape'){
+      if($('viewer').classList.contains('on')) $('viewer').classList.remove('on');
+      else if($('txtview').classList.contains('on')) $('txtview').classList.remove('on');
+      else if(S.selMode) exitSelect(true);
+      else if(S.rel) $('btnUp').click();
+    }
+  });
+
+  // ---------------------------------------------------------------- 启动
+  function boot(){
+    api('/api/info').then(function(j){
+      S.name = j.name || '';
+      S.shares = j.shares || [];
+      S.canUpload = !!j.allow_upload;
+      S.canDelete = !!j.allow_delete;
+      S.trashEnabled = j.trash_enabled !== false;
+      S.license = j.license || null;
+      renderLicenseBanner();
+      if(!S.shares.length){ emptyEl.textContent = '电脑端还没配置共享目录'; return; }
+      if(/[?&]grid(=1)?(&|$)/.test(location.search)) S.mode = 'grid';
+      // 支持 #共享序号/目录 定位（刷新、收藏、加桌面都回到原处）
+      var hash = (location.hash || '').replace(/^#/, '');
+      var startRel = '';
+      if(hash){
+        var cut = hash.indexOf('/');
+        var si = parseInt(cut >= 0 ? hash.slice(0, cut) : hash, 10);
+        if(cut >= 0) startRel = decodeURIComponent(hash.slice(cut + 1));
+        if(!isNaN(si) && si >= 0 && si < S.shares.length) S.si = si;
+      }
+      renderChips();
+      syncDock();
+      load(startRel);
+      if(licenseReadonly()){
+        setTimeout(function(){ openLicense(); }, 450);
+      }
+    }).catch(function(err){
+      emptyEl.textContent = '连接失败：' + err.message;
+    });
+  }
+
+  boot();
+})();
+</script>
+</body>
+</html>

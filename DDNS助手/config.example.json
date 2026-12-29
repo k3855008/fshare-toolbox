@@ -1,0 +1,46 @@
+{
+  "port": 8690,
+  "bind": "127.0.0.1",
+  "interval": 20,
+  "verify_every": 900,
+  "retry_after": 300,
+  "ttl": 600,
+  "report_on_start": true,
+  "clean_dupes": true,
+  "fshare_port": 8686,
+  "ipv6": {
+    "mode": "auto",
+    "interface": "",
+    "url": ""
+  },
+  "providers": {
+    "dnspod": {
+      "id": "",
+      "token": ""
+    },
+    "aliyun": {
+      "ak": "",
+      "sk": ""
+    },
+    "cloudflare": {
+      "token": ""
+    }
+  },
+  "domains": [
+    {
+      "name": "your-domain.example.com",
+      "provider": "dnspod",
+      "ttl": 600,
+      "enabled": false
+    }
+  ],
+  "webhook": {
+    "url": "",
+    "fail_times": 3,
+    "on_recover": true
+  },
+  "panel": {
+    "enabled": false,
+    "password": ""
+  }
+}

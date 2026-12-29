@@ -1,0 +1,21 @@
+{
+  "host": "0.0.0.0",
+  "port": 8686,
+  "discovery_port": 8687,
+  "password": "改成你自己的访问密码",
+  "allow_upload": true,
+  "allow_delete": true,
+  "allow_download": true,
+  "trash_enabled": true,
+  "trash_days": 30,
+  "trash_max_mb": 10240,
+  "thumb_size": 400,
+  "verbose": false,
+  "auto_kill_occupier": true,
+  "shares": [
+    {
+      "name": "共享目录",
+      "path": "C:\\Users\\Public\\Share"
+    }
+  ]
+}
