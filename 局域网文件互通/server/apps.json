@@ -1,12 +1,12 @@
 {
   "com.fshare.app": {
-    "versionCode": 32,
-    "versionName": "2.30",
-    "file": "FShare_v2.30.apk"
+    "versionCode": 33,
+    "versionName": "2.31",
+    "file": "FShare_v2.31.apk"
   },
   "com.fshare.web": {
-    "versionCode": 19,
-    "versionName": "1.9",
-    "file": "FShare_网页版1.8.apk"
+    "versionCode": 20,
+    "versionName": "1.10",
+    "file": "FShare_网页版1.10.apk"
   }
 }
